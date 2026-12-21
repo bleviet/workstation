@@ -33,7 +33,7 @@
 
     - name: Download and extract JetBrainsMono Nerd Font (Linux)
       ansible.builtin.unarchive:
-        src: "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.2.1/JetBrainsMono.zip"
+        src: "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip"
         dest: "{{ dev_user_home }}/.local/share/fonts/JetBrainsMono"
         remote_src: yes
       when:
@@ -42,7 +42,7 @@
 
     - name: Download and extract JetBrainsMono Nerd Font (macOS)
       ansible.builtin.unarchive:
-        src: "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.2.1/JetBrainsMono.zip"
+        src: "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip"
         dest: "{{ dev_user_home }}/Library/Fonts"
         remote_src: yes
       when:

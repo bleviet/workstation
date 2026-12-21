@@ -24,7 +24,7 @@
   loop: "{{ github_binaries }}"
   loop_control:
     loop_var: tool
-    label: "{{ tool.name }} {{ tool.version }}"
+    label: "{{ tool.name }}"
   when: ansible_facts['os_family'] != "Darwin"
 
 - name: Install rustup

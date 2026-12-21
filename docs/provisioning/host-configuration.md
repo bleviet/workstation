@@ -12,6 +12,9 @@ any) is installed. Set it in `ansible/inventory/host_vars/<hostname>.yml`:
 | `desktop-xfce` | XFCE 4 + LightDM + kitty |
 | `desktop-i3wm` | i3wm + LightDM + polybar/rofi/dunst/picom + kitty |
 
+macOS always uses `headless` (no Linux desktop roles); kitty is installed there
+by the `dev-tools` role as a Homebrew cask.
+
 SSH and X11 forwarding (`X11Forwarding yes`, `AllowAgentForwarding yes`) are
 **always configured** on every host regardless of profile.
 
@@ -114,9 +117,9 @@ overridden per group or host:
 | Variable | Description |
 |---|---|
 | `packages` | System packages per package manager |
-| `github_binaries` | Base dev tool versions (eza, fd, rg, bat, fzf, …) |
-| `neovim_version` / `neovim_url` | Neovim release to install |
-| `nvm_version` / `node_version` | nvm and Node.js versions |
+| `github_binaries` | Base dev tools from GitHub, latest release (eza, fd, rg, bat, fzf, …) |
+| `neovim_repo` / `neovim_asset` | Where Neovim is downloaded from (latest release) |
+| `node_version` | Node.js version (nvm itself: latest release) |
 | `profile` | Default environment profile |
 | `dev_user` | Developer account to create and provision (default: SSH user) |
 

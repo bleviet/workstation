@@ -1,4 +1,27 @@
 ---
+# releases/latest redirects to .../releases/tag/<tag>; unlike the GitHub API this
+# has no low rate limit for anonymous use.
+- name: "Look up the latest neovim release"
+  ansible.builtin.command:
+    argv:
+      - curl
+      - -fsSLI
+      - -o
+      - /dev/null
+      - -w
+      - "%{url_effective}"
+      - "https://github.com/{{ neovim_repo }}/releases/latest"
+  register: neovim_release
+  until: "'/releases/tag/' in neovim_release.stdout"
+  retries: 3
+  delay: 5
+  changed_when: false
+  check_mode: false
+
+- name: "Set the neovim version"
+  ansible.builtin.set_fact:
+    neovim_tag: "{{ neovim_release.stdout | basename }}"
+
 - name: "Check neovim runtime"
   ansible.builtin.stat:
     path: "{{ dev_user_home }}/.local/nvim/bin/nvim"
@@ -8,7 +31,7 @@
 
 - name: "Check neovim version marker"
   ansible.builtin.stat:
-    path: "{{ dev_tools_bin_dir }}/.neovim-{{ neovim_version }}"
+    path: "{{ dev_tools_bin_dir }}/.neovim-{{ neovim_tag | regex_replace('^v', '') }}"
   register: nvim_marker
   become: "{{ dev_user != ansible_facts['user_id'] }}"
   become_user: "{{ dev_user }}"
@@ -16,6 +39,12 @@
 - name: Install neovim
   when: not nvim_marker.stat.exists or not nvim_runtime_stat.stat.exists
   block:
+    # Unpacking over an older version would mix runtime files of both.
+    - name: "Remove the previous neovim version"
+      ansible.builtin.file:
+        path: "{{ dev_user_home }}/.local/nvim"
+        state: absent
+
     - name: "Ensure neovim directory exists"
       ansible.builtin.file:
         path: "{{ dev_user_home }}/.local/nvim"
@@ -23,7 +52,7 @@
 
     - name: "Download and extract neovim"
       ansible.builtin.unarchive:
-        src: "{{ neovim_url }}"
+        src: "https://github.com/{{ neovim_repo }}/releases/download/{{ neovim_tag }}/{{ neovim_asset }}"
         dest: "{{ dev_user_home }}/.local/nvim"
         remote_src: yes
         extra_opts:
@@ -38,7 +67,7 @@
 
     - name: "Write version marker for neovim"
       ansible.builtin.file:
-        path: "{{ dev_tools_bin_dir }}/.neovim-{{ neovim_version }}"
+        path: "{{ dev_tools_bin_dir }}/.neovim-{{ neovim_tag | regex_replace('^v', '') }}"
         state: touch
         mode: "0644"
 

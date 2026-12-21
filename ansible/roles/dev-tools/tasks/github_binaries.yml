@@ -1,10 +1,34 @@
 ---
-- name: "Check {{ tool.name }} {{ tool.version }} version marker"
+# releases/latest redirects to .../releases/tag/<tag>; unlike the GitHub API this
+# has no low rate limit for anonymous use.
+- name: "Look up the latest {{ tool.name }} release"
+  ansible.builtin.command:
+    argv:
+      - curl
+      - -fsSLI
+      - -o
+      - /dev/null
+      - -w
+      - "%{url_effective}"
+      - "https://github.com/{{ tool.repo }}/releases/latest"
+  register: dev_tool_release
+  until: "'/releases/tag/' in dev_tool_release.stdout"
+  retries: 3
+  delay: 5
+  changed_when: false
+  check_mode: false
+
+- name: "Set the {{ tool.name }} version"
+  ansible.builtin.set_fact:
+    dev_tool_tag: "{{ dev_tool_release.stdout | basename }}"
+    dev_tool_version: "{{ dev_tool_release.stdout | basename | regex_replace('^v', '') }}"
+
+- name: "Check {{ tool.name }} {{ dev_tool_version }} version marker"
   ansible.builtin.stat:
-    path: "{{ dev_tools_bin_dir }}/.{{ tool.name }}-{{ tool.version }}"
+    path: "{{ dev_tools_bin_dir }}/.{{ tool.name }}-{{ dev_tool_version }}"
   register: dev_tool_marker
 
-- name: "Install {{ tool.name }} {{ tool.version }}"
+- name: "Install {{ tool.name }} {{ dev_tool_version }}"
   when: not dev_tool_marker.stat.exists
   block:
     - name: "Create temp dir for {{ tool.name }}"
@@ -16,16 +40,16 @@
       # task for every tool that is not installed yet. Only a scratch dir.
       check_mode: false
 
-    - name: "Download {{ tool.name }} {{ tool.version }}"
+    - name: "Download {{ tool.name }} {{ dev_tool_version }}"
       ansible.builtin.get_url:
-        url: "{{ tool.url }}"
+        url: "https://github.com/{{ tool.repo }}/releases/download/{{ dev_tool_tag }}/{{ tool.asset | replace('{version}', dev_tool_version) }}"
         dest: "{{ dev_tool_tmp.path }}/archive"
         mode: "0644"
 
     - name: "Extract and install {{ tool.name }}"
       ansible.builtin.shell: |
         set -e
-        case "{{ tool.url }}" in
+        case "{{ tool.asset }}" in
           *.zip)
             mkdir -p "{{ dev_tool_tmp.path }}/extracted"
             unzip -q "{{ dev_tool_tmp.path }}/archive" -d "{{ dev_tool_tmp.path }}/extracted"
@@ -49,7 +73,7 @@
 
     - name: "Write version marker for {{ tool.name }}"
       ansible.builtin.file:
-        path: "{{ dev_tools_bin_dir }}/.{{ tool.name }}-{{ tool.version }}"
+        path: "{{ dev_tools_bin_dir }}/.{{ tool.name }}-{{ dev_tool_version }}"
         state: touch
         mode: "0644"
 

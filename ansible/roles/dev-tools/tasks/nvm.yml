@@ -9,7 +9,11 @@
 - name: Install nvm
   ansible.builtin.shell: |
     set -o pipefail
-    curl -fsSL https://raw.githubusercontent.com/nvm-sh/nvm/v{{ nvm_version }}/install.sh | PROFILE=/dev/null bash
+    # releases/latest redirects to .../releases/tag/vX.Y.Z
+    url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/nvm-sh/nvm/releases/latest) || exit 1
+    tag="${url##*/}"
+    case "$tag" in v[0-9]*) ;; *) echo "no nvm release tag in: $url" >&2; exit 1 ;; esac
+    curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/$tag/install.sh" | PROFILE=/dev/null bash
   args:
     executable: /bin/bash
   environment:
