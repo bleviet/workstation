@@ -23,6 +23,11 @@
     name: "{{ (packages.common + packages.homebrew) | difference(['procps']) }}"
     state: present
     update_homebrew: true
+  # Homebrew's parallel downloads sometimes fail on their own temp files.
+  register: packages_brew
+  until: packages_brew is succeeded
+  retries: 2
+  delay: 5
   when: ansible_facts['os_family'] == "Darwin"
 
 - name: Configure WSL2 environment

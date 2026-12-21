@@ -28,6 +28,10 @@
       # GNU rsync: macOS ships openrsync, which lacks options such as --chmod.
       - rsync
     state: present
+  register: dev_tools_brew
+  until: dev_tools_brew is succeeded
+  retries: 2
+  delay: 5
 
 - name: Symlink Homebrew binaries to dev_tools_bin_dir
   ansible.builtin.file:
