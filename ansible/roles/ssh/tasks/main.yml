@@ -36,7 +36,7 @@
     - wsl2_ssh_enabled | default(false) | bool
     - ansible_facts['os_family'] != "Darwin"
     - ansible_facts['kernel'] | lower is search('microsoft')
-    - ansible_facts['virtualization_type'] | default('') not in ['docker', 'containerd', 'podman']
+    - not (in_container | default(false) | bool)
 
 - name: Enable and start sshd
   ansible.builtin.service:
@@ -46,5 +46,5 @@
   become: true
   when:
     - ansible_facts['os_family'] != "Darwin"
-    - ansible_facts['virtualization_type'] | default('') not in ['docker', 'containerd', 'podman']
+    - not (in_container | default(false) | bool)
   failed_when: false

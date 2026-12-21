@@ -60,7 +60,7 @@
     xpra_python: >-
       {{ (xpra_launcher.content | b64decode).splitlines()[0] | regex_replace('^#!\s*', '')
          if xpra_wm_unmap_patch | bool else '' }}
-    xpra_in_container: "{{ ansible_facts['virtualization_type'] | default('') in ['docker', 'containerd', 'podman'] }}"
+    xpra_in_container: "{{ in_container | default(false) | bool }}"
 
 - name: Ensure Xpra user directories exist
   ansible.builtin.file:

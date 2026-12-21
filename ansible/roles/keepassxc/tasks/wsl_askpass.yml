@@ -1,0 +1,67 @@
+---
+# Keys marked "Require user confirmation" in KeePassXC need a dialog from the
+# agent. In WSL that is a Windows message box. The agent itself is the systemd
+# user unit of the shell role; this adds a drop-in to it.
+- name: Create the folders for the confirm dialog
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ dev_user_home }}/.local/bin"
+    - "{{ dev_user_home }}/.config/systemd/user/ssh-agent-sock.service.d"
+
+- name: Install the confirm dialog helper (Windows message box)
+  ansible.builtin.copy:
+    src: ssh-askpass-wsl
+    dest: "{{ dev_user_home }}/.local/bin/ssh-askpass"
+    mode: "0755"
+
+- name: Tell the SSH agent about the dialog
+  ansible.builtin.copy:
+    content: |
+      [Service]
+      Environment=DISPLAY=:0
+      Environment=SSH_ASKPASS={{ dev_user_home }}/.local/bin/ssh-askpass
+    dest: "{{ dev_user_home }}/.config/systemd/user/ssh-agent-sock.service.d/askpass.conf"
+    mode: "0644"
+  register: keepassxc_askpass_unit
+
+- name: Load the changed SSH agent unit
+  when: keepassxc_askpass_unit is changed
+  block:
+    - name: Find the user id
+      ansible.builtin.command: id -u
+      register: keepassxc_uid
+      changed_when: false
+      check_mode: false
+
+    - name: Check for a running user manager
+      ansible.builtin.stat:
+        path: "/run/user/{{ keepassxc_uid.stdout }}/bus"
+      register: keepassxc_bus
+
+    # rc 0 = the agent holds keys; a restart would drop them.
+    - name: Check whether the agent holds keys
+      ansible.builtin.command: ssh-add -l
+      environment:
+        SSH_AUTH_SOCK: "{{ keepassxc_agent_sock }}"
+      register: keepassxc_agent_keys
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Restart the SSH agent (only while it holds no keys)
+      ansible.builtin.systemd:
+        name: ssh-agent-sock.service
+        scope: user
+        state: "{{ 'restarted' if keepassxc_agent_keys.rc != 0 else omit }}"
+        daemon_reload: true
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ keepassxc_uid.stdout }}"
+      when: keepassxc_bus.stat.exists
+
+    - name: Note about the changed SSH agent
+      ansible.builtin.debug:
+        msg: "The confirm dialog takes effect when WSL starts next (the agent holds keys now)."
+      when: keepassxc_agent_keys.rc == 0

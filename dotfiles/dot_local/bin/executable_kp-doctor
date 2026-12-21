@@ -25,13 +25,16 @@ else
   fail "KeePassXC is not installed" "$again"
 fi
 if [ "$(uname -s)" = Darwin ]; then
-  ini="Library/Application Support/KeePassXC/keepassxc.ini"; local_ini="Library/Caches/KeePassXC/keepassxc.ini"
-  if grep -qx 'Enabled=true' <(sed -n '/^\[SSHAgent\]/,/^\[[^S]/p' "$HOME/$ini" 2>/dev/null) &&
-     grep -qxF "AuthSockOverride=$sock" "$HOME/$local_ini" 2>/dev/null; then
-    ok "KeePassXC uses the agent at ~/.ssh/agent.sock"
-  else
-    fail "KeePassXC is not set to use ~/.ssh/agent.sock" "quit KeePassXC, then $again"
-  fi
+  ini="$HOME/Library/Application Support/KeePassXC/keepassxc.ini"; local_ini="$HOME/Library/Caches/KeePassXC/keepassxc.ini"
+else
+  ini="$HOME/.config/keepassxc/keepassxc.ini"; local_ini="$HOME/.cache/keepassxc/keepassxc.ini"
+fi
+# setting FILE KEY: value of KEY in the [SSHAgent] section
+setting() { awk -F= -v k="$2" '/^\[/ {s = ($0 == "[SSHAgent]")} s && $1 == k {print $2}' "$1" 2>/dev/null; }
+if [ "$(setting "$ini" Enabled)" = true ] && [ "$(setting "$local_ini" AuthSockOverride)" = "$sock" ]; then
+  ok "KeePassXC uses the agent at ~/.ssh/agent.sock"
+else
+  fail "KeePassXC is not set to use ~/.ssh/agent.sock" "quit KeePassXC, then $again"
 fi
 if [ -f "$db" ]; then ok "database found: $db"; else fail "database not found: $db" "copy it from another machine, or set KEEPASS_DB"; fi
 

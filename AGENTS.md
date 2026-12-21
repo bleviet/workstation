@@ -57,7 +57,7 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
   with `uv tool install` (own venv, commands in `~/.local/bin`), on Linux via pip, with a `--break-system-packages` fallback for PEP 668 hosts, and patches
   `~/.bashrc` PATH. If `ansible` is not found, that PATH is the usual cause.
 - **Role order in `site.yml` is load-bearing** (`user → packages → dev-tools →
-  shell → chezmoi → fonts → ssh → keepassxc (macOS) → nas-mount → workspace → optional fpga → desktop roles → xrdp → xpra`). Respect it
+  shell → chezmoi → fonts → ssh → keepassxc → nas-mount → workspace → optional fpga → desktop roles → xrdp → xpra`). Respect it
   when reordering or adding roles.
 - **Idempotency is enforced by the container tests**: `tests/container/Dockerfile.*`
   run the playbook twice and assert `changed=0.*failed=0`. Any role change must
@@ -87,8 +87,8 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
   `vagrant` on VMs); `dev_user` is the account that receives dotfiles/dev tools
   (defaults to the SSH user; override per host). The LazyVim/tmux `post_tasks`
   become to `dev_user`.
-- `features.keepassxc` (macOS; on for `localhost` there): KeePassXC, ssh-agent at
-  `~/.ssh/agent.sock`, KeePassXC options. Personal data (ssh config, `.pub` files,
+- `features.keepassxc` (on for `localhost`; macOS, Debian/Ubuntu, WSL): KeePassXC,
+  its options, ssh-agent at `~/.ssh/agent.sock` (Linux: unit of the `shell` role). Personal data (ssh config, `.pub` files,
   repo lists) belongs in the private inventory, never here. The role must not
   restart a running agent (drops the keys) or manage `keepassxc.ini` as a whole
   (holds a private KeeShare key). See `docs/provisioning/keepassxc.md`.

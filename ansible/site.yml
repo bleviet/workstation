@@ -3,7 +3,7 @@
 #
 # Base roles (always applied):
 #   user → packages → dev-tools → shell → chezmoi → fonts → ssh → workspace
-#   (keepassxc runs between ssh and workspace, macOS only)
+#   (keepassxc runs between ssh and workspace, if features.keepassxc is set)
 #
 # Optional features (skipped unless the matching flag is set):
 #   fpga   — features.fpga: true
@@ -41,6 +41,24 @@
     - name: Gather facts
       ansible.builtin.gather_facts:
       tags: always
+
+    # The virtualization_type fact alone is not enough: during an image build
+    # some ansible-core versions report the host's type (e.g. kvm).
+    - name: Look for container marker files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /run/.containerenv
+        - /.dockerenv
+      register: container_markers
+      tags: always
+
+    - name: Record whether this host is a container
+      ansible.builtin.set_fact:
+        in_container: >-
+          {{ container_markers.results | selectattr('stat.exists') | list | length > 0 or
+             ansible_facts['virtualization_type'] | default('') in ['docker', 'containerd', 'podman', 'container'] }}
+      tags: always
   roles:
     # ── Base ───────────────────────────────────────────────────────────────
     - user
@@ -52,7 +70,7 @@
     - ssh
     # KeePassXC + SSH agent; before workspace, which clones private repos
     - role: keepassxc
-      when: features.keepassxc | default(false) | bool and ansible_facts['os_family'] == 'Darwin'
+      when: features.keepassxc | default(false) | bool
     # NAS share at ~/synology via systemd automount (off unless enabled)
     - role: nas-mount
       tags: [nas-mount]

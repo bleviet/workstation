@@ -1,0 +1,54 @@
+---
+# ── KeePassXC settings ──────────────────────────────────────────────────────
+# KeePassXC keeps settings in memory and writes them on exit, so they can only
+# be changed while it is closed. Single keys, never the whole file: it also
+# holds a private KeeShare key (hence diff: false).
+- name: Check whether KeePassXC is running
+  ansible.builtin.command: "pgrep -x -U {{ dev_user }} {{ keepassxc_process }}"
+  register: keepassxc_running
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the KeePassXC settings folders
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+  loop:
+    - "{{ keepassxc_config_dir }}"
+    - "{{ keepassxc_cache_dir }}"
+
+- name: Set the KeePassXC options (only while it is closed)
+  community.general.ini_file:
+    path: "{{ item.dir }}/keepassxc.ini"
+    section: "{{ item.section }}"
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    no_extra_spaces: true
+    mode: "0600"
+  loop: "{{ keepassxc_options }}"
+  loop_control:
+    label: "{{ item.section }}/{{ item.option }}"
+  diff: false
+  # Running: only compare, do not write.
+  check_mode: "{{ ansible_check_mode or keepassxc_running.rc == 0 }}"
+  register: keepassxc_set
+  changed_when: keepassxc_set is changed and keepassxc_running.rc != 0
+  vars:
+    keepassxc_options: "{{ keepassxc_agent_options + (keepassxc_backup_options if keepassxc_backup_pattern | length > 0 else []) }}"
+    keepassxc_agent_options:
+      - { dir: "{{ keepassxc_config_dir }}", section: SSHAgent, option: Enabled, value: "true" }
+      - { dir: "{{ keepassxc_cache_dir }}", section: SSHAgent, option: AuthSockOverride, value: "{{ keepassxc_agent_sock }}" }
+    keepassxc_backup_options:
+      - { dir: "{{ keepassxc_config_dir }}", section: General, option: BackupBeforeSave, value: "true" }
+      - { dir: "{{ keepassxc_config_dir }}", section: General, option: BackupFilePathPattern, value: "{{ keepassxc_backup_pattern }}" }
+
+- name: List KeePassXC options that could not be set
+  ansible.builtin.debug:
+    msg: "KeePassXC is running, not set: {{ keepassxc_pending | join(', ') }}. Quit KeePassXC and run the playbook again."
+  vars:
+    keepassxc_pending: >-
+      {{ keepassxc_set.results | rejectattr('msg', 'equalto', 'OK') | map(attribute='item.option') | list }}
+  when:
+    - keepassxc_running.rc == 0
+    - keepassxc_pending | length > 0

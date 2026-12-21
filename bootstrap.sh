@@ -121,7 +121,8 @@ fi
 
 PLAY_ARGS=(--limit localhost)
 if [ -n "$HOST_NAME" ] && [ -f "$PRIVATE_INVENTORY" ]; then
-  PLAY_ARGS=(-i "$ROOT_DIR/ansible/inventory/hosts.yml" -i "$PRIVATE_INVENTORY" --limit "$HOST_NAME")
+  # connection=local: the entry may be meant for provisioning over SSH.
+  PLAY_ARGS=(-i "$ROOT_DIR/ansible/inventory/hosts.yml" -i "$PRIVATE_INVENTORY" --limit "$HOST_NAME" -e ansible_connection=local)
   echo "Using the private inventory as $HOST_NAME."
 elif [ -n "$HOST_NAME" ]; then
   echo "No private inventory at $PRIVATE_INVENTORY yet: setting up as localhost."

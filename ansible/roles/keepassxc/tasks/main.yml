@@ -1,139 +1,35 @@
 ---
-# macOS only (site.yml). Linux: the shell role runs the agent at the same socket.
-- name: Check for KeePassXC.app
-  ansible.builtin.stat:
-    path: /Applications/KeePassXC.app
-  register: keepassxc_app
+# KeePassXC and its agent per OS, then the parts that are the same everywhere.
+# All as dev_user; the Linux package task escalates on its own.
+- name: Set up KeePassXC and the SSH agent (macOS)
+  ansible.builtin.include_tasks: macos.yml
+  when: ansible_facts['os_family'] == 'Darwin'
 
-- name: Install KeePassXC (macOS Cask)
-  community.general.homebrew_cask:
+- name: Install KeePassXC (Debian/Ubuntu)
+  ansible.builtin.apt:
     name: keepassxc
     state: present
-  register: keepassxc_cask
-  until: keepassxc_cask is succeeded
-  retries: 2
-  delay: 5
-  when: not keepassxc_app.stat.exists
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
 
-# ── SSH agent with a confirm dialog ─────────────────────────────────────────
-- name: Create the folders for the SSH agent
-  ansible.builtin.file:
-    path: "{{ item.path }}"
-    state: directory
-    mode: "{{ item.mode }}"
-  loop:
-    - { path: "{{ dev_user_home }}/.ssh", mode: "0700" }
-    - { path: "{{ dev_user_home }}/.local/bin", mode: "0755" }
-    - { path: "{{ dev_user_home }}/Library/LaunchAgents", mode: "0755" }
-  loop_control:
-    label: "{{ item.path }}"
+- name: Set up the confirm dialog (WSL)
+  ansible.builtin.include_tasks:
+    file: wsl_askpass.yml
+    apply:
+      become: "{{ dev_user != ansible_facts['user_id'] }}"
+      become_user: "{{ dev_user }}"
+  when: keepassxc_is_wsl | bool
 
-# github.com/theseal/ssh-askpass (ISC license, see the file header).
-- name: Install the confirm dialog helper
-  ansible.builtin.copy:
-    src: ssh-askpass
-    dest: "{{ dev_user_home }}/.local/bin/ssh-askpass"
-    mode: "0755"
+- name: Set the KeePassXC options
+  ansible.builtin.include_tasks:
+    file: settings.yml
+    apply:
+      become: "{{ dev_user != ansible_facts['user_id'] }}"
+      become_user: "{{ dev_user }}"
 
-- name: Place the SSH agent login item
-  ansible.builtin.template:
-    src: ssh-agent.plist.j2
-    dest: "{{ dev_user_home }}/Library/LaunchAgents/{{ keepassxc_agent_label }}.plist"
-    mode: "0644"
-  register: keepassxc_agent_plist
-
-- name: Check whether the SSH agent is loaded
-  ansible.builtin.command: "launchctl print gui/{{ ansible_facts['user_uid'] }}/{{ keepassxc_agent_label }}"
-  register: keepassxc_agent_loaded
-  changed_when: false
-  failed_when: false
-  check_mode: false
-
-- name: Start the SSH agent
-  ansible.builtin.command: >-
-    launchctl bootstrap gui/{{ ansible_facts['user_uid'] }}
-    "{{ dev_user_home }}/Library/LaunchAgents/{{ keepassxc_agent_label }}.plist"
-  when: keepassxc_agent_loaded.rc != 0
-  changed_when: true
-
-# A restart would drop the loaded keys in the middle of a run (and later tasks
-# may clone with them), so a changed login item waits for the next login.
-- name: Note about the changed SSH agent
-  ansible.builtin.debug:
-    msg: "The SSH agent login item changed; it takes effect at the next login."
-  when:
-    - keepassxc_agent_plist is changed
-    - keepassxc_agent_loaded.rc == 0
-
-# ── KeePassXC settings ──────────────────────────────────────────────────────
-# KeePassXC keeps settings in memory and writes them on exit, so they can only
-# be changed while it is closed. Single keys, never the whole file: it also
-# holds a private KeeShare key (hence diff: false).
-- name: Check whether KeePassXC is running
-  ansible.builtin.command: pgrep -x KeePassXC
-  register: keepassxc_running
-  changed_when: false
-  failed_when: false
-  check_mode: false
-
-- name: Create the KeePassXC settings folders
-  ansible.builtin.file:
-    path: "{{ item }}"
-    state: directory
-    mode: "0755"
-  loop:
-    - "{{ dev_user_home }}/Library/Application Support/KeePassXC"
-    - "{{ dev_user_home }}/Library/Caches/KeePassXC"
-
-- name: Set the KeePassXC options (only while it is closed)
-  community.general.ini_file:
-    path: "{{ dev_user_home }}/Library/{{ item.file }}/KeePassXC/keepassxc.ini"
-    section: "{{ item.section }}"
-    option: "{{ item.option }}"
-    value: "{{ item.value }}"
-    no_extra_spaces: true
-    mode: "0600"
-  loop: "{{ keepassxc_options }}"
-  loop_control:
-    label: "{{ item.section }}/{{ item.option }}"
-  diff: false
-  # Running: only compare, do not write.
-  check_mode: "{{ ansible_check_mode or keepassxc_running.rc == 0 }}"
-  register: keepassxc_set
-  changed_when: keepassxc_set is changed and keepassxc_running.rc != 0
-  vars:
-    keepassxc_options: "{{ keepassxc_agent_options + (keepassxc_backup_options if keepassxc_backup_pattern | length > 0 else []) }}"
-    keepassxc_agent_options:
-      - { file: "Application Support", section: SSHAgent, option: Enabled, value: "true" }
-      - { file: "Caches", section: SSHAgent, option: AuthSockOverride, value: "{{ keepassxc_agent_sock }}" }
-    keepassxc_backup_options:
-      - { file: "Application Support", section: General, option: BackupBeforeSave, value: "true" }
-      - { file: "Application Support", section: General, option: BackupFilePathPattern, value: "{{ keepassxc_backup_pattern }}" }
-
-- name: List KeePassXC options that could not be set
-  ansible.builtin.debug:
-    msg: "KeePassXC is running, not set: {{ keepassxc_pending | join(', ') }}. Quit KeePassXC and run the playbook again."
-  vars:
-    keepassxc_pending: >-
-      {{ keepassxc_set.results | rejectattr('msg', 'equalto', 'OK') | map(attribute='item.option') | list }}
-  when:
-    - keepassxc_running.rc == 0
-    - keepassxc_pending | length > 0
-
-# ── ssh client files from the private inventory ─────────────────────────────
-- name: Install the public keys
-  ansible.builtin.copy:
-    src: "{{ item }}"
-    dest: "{{ dev_user_home }}/.ssh/{{ item | basename }}"
-    mode: "0644"
-  loop: "{{ keepassxc_ssh_pubkeys }}"
-  loop_control:
-    label: "{{ item | basename }}"
-
-- name: Install the ssh client config
-  ansible.builtin.copy:
-    src: "{{ keepassxc_ssh_config }}"
-    dest: "{{ dev_user_home }}/.ssh/config"
-    mode: "0600"
-    backup: true
-  when: keepassxc_ssh_config | length > 0
+- name: Install the ssh client files
+  ansible.builtin.include_tasks:
+    file: ssh_client.yml
+    apply:
+      become: "{{ dev_user != ansible_facts['user_id'] }}"
+      become_user: "{{ dev_user }}"

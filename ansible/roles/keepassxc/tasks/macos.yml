@@ -1,0 +1,66 @@
+---
+# macOS: the app, and an own SSH agent with a confirm dialog.
+- name: Check for KeePassXC.app
+  ansible.builtin.stat:
+    path: /Applications/KeePassXC.app
+  register: keepassxc_app
+
+- name: Install KeePassXC (macOS Cask)
+  community.general.homebrew_cask:
+    name: keepassxc
+    state: present
+  register: keepassxc_cask
+  until: keepassxc_cask is succeeded
+  retries: 2
+  delay: 5
+  when: not keepassxc_app.stat.exists
+
+# ── SSH agent with a confirm dialog ─────────────────────────────────────────
+- name: Create the folders for the SSH agent
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ dev_user_home }}/.ssh", mode: "0700" }
+    - { path: "{{ dev_user_home }}/.local/bin", mode: "0755" }
+    - { path: "{{ dev_user_home }}/Library/LaunchAgents", mode: "0755" }
+  loop_control:
+    label: "{{ item.path }}"
+
+# github.com/theseal/ssh-askpass (ISC license, see the file header).
+- name: Install the confirm dialog helper
+  ansible.builtin.copy:
+    src: ssh-askpass
+    dest: "{{ dev_user_home }}/.local/bin/ssh-askpass"
+    mode: "0755"
+
+- name: Place the SSH agent login item
+  ansible.builtin.template:
+    src: ssh-agent.plist.j2
+    dest: "{{ dev_user_home }}/Library/LaunchAgents/{{ keepassxc_agent_label }}.plist"
+    mode: "0644"
+  register: keepassxc_agent_plist
+
+- name: Check whether the SSH agent is loaded
+  ansible.builtin.command: "launchctl print gui/{{ ansible_facts['user_uid'] }}/{{ keepassxc_agent_label }}"
+  register: keepassxc_agent_loaded
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Start the SSH agent
+  ansible.builtin.command: >-
+    launchctl bootstrap gui/{{ ansible_facts['user_uid'] }}
+    "{{ dev_user_home }}/Library/LaunchAgents/{{ keepassxc_agent_label }}.plist"
+  when: keepassxc_agent_loaded.rc != 0
+  changed_when: true
+
+# A restart would drop the loaded keys in the middle of a run (and later tasks
+# may clone with them), so a changed login item waits for the next login.
+- name: Note about the changed SSH agent
+  ansible.builtin.debug:
+    msg: "The SSH agent login item changed; it takes effect at the next login."
+  when:
+    - keepassxc_agent_plist is changed
+    - keepassxc_agent_loaded.rc == 0

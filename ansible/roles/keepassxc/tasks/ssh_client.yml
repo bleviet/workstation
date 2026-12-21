@@ -1,0 +1,24 @@
+---
+# ── ssh client files from the private inventory ─────────────────────────────
+- name: Create ~/.ssh
+  ansible.builtin.file:
+    path: "{{ dev_user_home }}/.ssh"
+    state: directory
+    mode: "0700"
+
+- name: Install the public keys
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "{{ dev_user_home }}/.ssh/{{ item | basename }}"
+    mode: "0644"
+  loop: "{{ keepassxc_ssh_pubkeys }}"
+  loop_control:
+    label: "{{ item | basename }}"
+
+- name: Install the ssh client config
+  ansible.builtin.copy:
+    src: "{{ keepassxc_ssh_config }}"
+    dest: "{{ dev_user_home }}/.ssh/config"
+    mode: "0600"
+    backup: true
+  when: keepassxc_ssh_config | length > 0

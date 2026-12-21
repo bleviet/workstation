@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+if [ -z "${WSL_INTEROP:-}" ] || [ ! -S "${WSL_INTEROP}" ]; then
+  WSL_INTEROP="$(ls -t /run/WSL/*_interop 2>/dev/null | head -n1 || echo /run/WSL/1_interop)"
+fi
+export WSL_INTEROP
+export SSH_ASKPASS_MSG="$*"
+export WSLENV=SSH_ASKPASS_MSG
+ps_script='
+Add-Type -Namespace Win32 -Name NativeMethods -MemberDefinition @"
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  public static extern int MessageBoxW(IntPtr hWnd, string text, string caption, uint type);
+"@
+# MB_YESNO (0x4) | MB_ICONQUESTION (0x20) | MB_SYSTEMMODAL (0x1000) | MB_SETFOREGROUND (0x10000) | MB_TOPMOST (0x40000)
+$res = [Win32.NativeMethods]::MessageBoxW([IntPtr]::Zero, $env:SSH_ASKPASS_MSG, "SSH Key Confirmation", 0x51024)
+if ($res -eq 6) { exit 0 } else { exit 1 }
+'
+enc="$(printf '%s' "$ps_script" | iconv -f UTF-8 -t UTF-16LE | base64 -w0)"
+/mnt/c/WINDOWS/System32/WindowsPowerShell/v1.0/powershell.exe \
+  -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand "$enc" < /dev/null 2>/dev/null

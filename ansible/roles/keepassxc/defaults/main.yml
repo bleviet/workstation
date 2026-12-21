@@ -1,9 +1,11 @@
 ---
-# KeePassXC as the only place for private SSH keys (features.keepassxc, macOS).
+# KeePassXC as the only place for private SSH keys (features.keepassxc):
+# macOS, Debian/Ubuntu and WSL.
 # Keys go: KeePassXC -> ssh-agent at ~/.ssh/agent.sock -> ssh / git.
 # No private key, password or key file is ever handled by this role.
 # See docs/provisioning/keepassxc.md.
 
+# macOS login item. On Linux the agent is the shell role's ssh-agent-sock.service.
 keepassxc_agent_label: local.ssh-agent
 keepassxc_agent_sock: "{{ dev_user_home }}/.ssh/agent.sock"
 
@@ -18,3 +20,14 @@ keepassxc_backup_pattern: ""
 #   keepassxc_ssh_pubkeys: "{{ query('fileglob', inventory_dir ~ '/../ssh/keys/*.pub') }}"
 keepassxc_ssh_config: ""
 keepassxc_ssh_pubkeys: []
+
+# ── Per OS (not meant to be changed) ────────────────────────────────────────
+# Containers on a WSL host also report a Microsoft kernel, hence the second test.
+keepassxc_is_wsl: >-
+  {{ ansible_facts['kernel'] | lower is search('microsoft') and
+     not (in_container | default(false) | bool) }}
+keepassxc_process: "{{ 'KeePassXC' if ansible_facts['os_family'] == 'Darwin' else 'keepassxc' }}"
+keepassxc_config_dir: >-
+  {{ dev_user_home ~ ('/Library/Application Support/KeePassXC' if ansible_facts['os_family'] == 'Darwin' else '/.config/keepassxc') }}
+keepassxc_cache_dir: >-
+  {{ dev_user_home ~ ('/Library/Caches/KeePassXC' if ansible_facts['os_family'] == 'Darwin' else '/.cache/keepassxc') }}
