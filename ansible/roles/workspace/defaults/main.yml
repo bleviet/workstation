@@ -17,6 +17,12 @@ workspace_dirs:
 # Keep real lists in your private inventory.
 workspace_repos: []
 
+# Repos (folder relative to workspace_root) whose own .githooks folder is
+# switched on (git config core.hooksPath). Hooks run code from the repo on
+# every commit, so list only repos you trust.
+#   workspace_githooks: [github.com/bleviet/workstation]
+workspace_githooks: []
+
 # Hosts whose repos go to <dir>/<repo> instead of <host>/<path>, e.g. a NAS:
 #   workspace_host_dirs: { mynas: nas }   # mynas:/volume1/git/x -> nas/x
 workspace_host_dirs: {}

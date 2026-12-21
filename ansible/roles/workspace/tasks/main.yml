@@ -44,3 +44,24 @@
   when:
     - workspace_clone_strict | bool
     - workspace_clone.results | default([]) | rejectattr('after', 'defined') | list | length > 0
+
+# ── Git hooks ───────────────────────────────────────────────────────────────
+- name: Look for .githooks in the listed repos
+  ansible.builtin.stat:
+    path: "{{ workspace_root }}/{{ item }}/.githooks"
+  loop: "{{ workspace_githooks }}"
+  register: workspace_hook_dirs
+  become: "{{ dev_user != ansible_facts['user_id'] }}"
+  become_user: "{{ dev_user }}"
+
+- name: Switch on the repo's own git hooks
+  community.general.git_config:
+    scope: local
+    repo: "{{ workspace_root }}/{{ item.item }}"
+    name: core.hooksPath
+    value: .githooks
+  loop: "{{ workspace_hook_dirs.results | default([]) | selectattr('stat.exists') | list }}"
+  loop_control:
+    label: "{{ item.item }}"
+  become: "{{ dev_user != ansible_facts['user_id'] }}"
+  become_user: "{{ dev_user }}"
