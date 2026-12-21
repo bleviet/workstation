@@ -25,12 +25,12 @@ features:
     quartus: false
     oss: false
   xrdp: false
-  # Xpra: server on a WSL2 dev PC, client on the MacBook (not in containers).
+  # Xpra: server on a WSL2 dev PC (not in containers). Off on macOS: the client
+  # needs a hand-installed Xpra.app; opt in with `xpra: true` in your private inventory.
   xpra: >-
     {{
-      ansible_facts['os_family'] == 'Darwin' or
-      (ansible_facts['kernel'] | lower is search('microsoft') and
-       ansible_facts['virtualization_type'] | default('') not in ['docker', 'containerd', 'podman'])
+      ansible_facts['kernel'] | lower is search('microsoft') and
+      ansible_facts['virtualization_type'] | default('') not in ['docker', 'containerd', 'podman']
     }}
 
 # WSL2: sshd on :2222 for LAN access via the Windows portproxy (the ssh role

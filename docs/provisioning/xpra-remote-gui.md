@@ -25,7 +25,8 @@ No extra ports are opened. Xpra tunnels through the existing sshd from the `ssh`
 | macOS | `~/.config/shell/xpra_ssh.sh`: `ssh <alias>` auto-attaches Xpra and detaches on exit | `xpra` role (`xpra_client_hosts`) |
 
 `features.xpra` turns this on. The `localhost` host enables it automatically on
-WSL2 (server) and macOS (client), but not in containers.
+WSL2 (server), but not in containers. On macOS (client) it is off by default:
+install Xpra.app by hand first, then set `features.xpra: true`.
 
 ## New PC setup
 
@@ -52,7 +53,8 @@ WSL2 (server) and macOS (client), but not in containers.
    ./scripts/check-xpra-remote.sh             # sshd, xpra session, portproxy target, network bridge
    ```
 
-4. **MacBook**: run the playbook there too (bootstrap), or by hand: install
+4. **MacBook**: install Xpra.app, set `features.xpra: true` and run the playbook
+   there too, or do it all by hand: install
    Xpra.app, add a `~/.ssh/config` entry such as
 
    ```sshconfig
