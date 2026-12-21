@@ -53,3 +53,16 @@
     - { name: "neovim", binary: "nvim" }
   loop_control:
     label: "{{ item.binary }} -> {{ dev_tools_bin_dir }}/{{ item.binary }}"
+
+# Config: dotfiles/dot_config/kitty. Homebrew refuses to install a cask over an
+# app that was installed by hand, so leave an existing kitty.app alone.
+- name: Check for kitty.app
+  ansible.builtin.stat:
+    path: /Applications/kitty.app
+  register: kitty_app
+
+- name: Install kitty (macOS Cask)
+  community.general.homebrew_cask:
+    name: kitty
+    state: present
+  when: not kitty_app.stat.exists
