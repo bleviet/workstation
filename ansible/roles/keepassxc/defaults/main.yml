@@ -1,0 +1,20 @@
+---
+# KeePassXC as the only place for private SSH keys (features.keepassxc, macOS).
+# Keys go: KeePassXC -> ssh-agent at ~/.ssh/agent.sock -> ssh / git.
+# No private key, password or key file is ever handled by this role.
+# See docs/provisioning/keepassxc.md.
+
+keepassxc_agent_label: local.ssh-agent
+keepassxc_agent_sock: "{{ dev_user_home }}/.ssh/agent.sock"
+
+# "Backup database file before saving": path pattern, relative to the database.
+# Empty = leave the KeePassXC backup settings alone.
+keepassxc_backup_pattern: ""
+
+# Your ~/.ssh/config and the public halves of the keys in KeePassXC. ssh uses
+# the .pub files to ask the agent for exactly one key (IdentityFile +
+# IdentitiesOnly). Personal, so set both in your private inventory, e.g.:
+#   keepassxc_ssh_config: "{{ inventory_dir }}/../ssh/config"
+#   keepassxc_ssh_pubkeys: "{{ query('fileglob', inventory_dir ~ '/../ssh/keys/*.pub') }}"
+keepassxc_ssh_config: ""
+keepassxc_ssh_pubkeys: []

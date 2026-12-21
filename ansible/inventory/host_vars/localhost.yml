@@ -25,6 +25,8 @@ features:
     quartus: false
     oss: false
   xrdp: false
+  # KeePassXC + SSH agent at ~/.ssh/agent.sock (macOS role)
+  keepassxc: "{{ ansible_facts['os_family'] == 'Darwin' }}"
   # Xpra: server on a WSL2 dev PC (not in containers). Off on macOS: the client
   # needs a hand-installed Xpra.app; opt in with `xpra: true` in your private inventory.
   xpra: >-

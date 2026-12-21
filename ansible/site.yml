@@ -3,6 +3,7 @@
 #
 # Base roles (always applied):
 #   user → packages → dev-tools → shell → chezmoi → fonts → ssh → workspace
+#   (keepassxc runs between ssh and workspace, macOS only)
 #
 # Optional features (skipped unless the matching flag is set):
 #   fpga   — features.fpga: true
@@ -49,6 +50,9 @@
     - chezmoi
     - fonts
     - ssh
+    # KeePassXC + SSH agent; before workspace, which clones private repos
+    - role: keepassxc
+      when: features.keepassxc | default(false) | bool and ansible_facts['os_family'] == 'Darwin'
     # NAS share at ~/synology via systemd automount (off unless enabled)
     - role: nas-mount
       tags: [nas-mount]

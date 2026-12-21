@@ -61,6 +61,7 @@ For deeper details, consult the following guides:
 * **[Interactive Guide (docs/index.html)](file:///docs/index.html)** — Interactive visual scenarios for syncing dotfiles, VM setup, and selective deployment.
 * **[Quick Start](file:///docs/provisioning/quick-start.md)** — Guide to local manual installation and daily use.
 * **[Host Configuration](file:///docs/provisioning/host-configuration.md)** — Variable options, features, tags, and profiles.
+* **[SSH Keys from KeePassXC](file:///docs/provisioning/keepassxc.md)** — New Mac setup with keys, agent and Git hooks.
 * **[Remote Deployment](file:///docs/provisioning/remote-deployment.md)** — Deploying to remote servers and laptops over SSH from an admin container.
 * **[Custom Developer User](file:///docs/provisioning/custom-user.md)** — Onboard and create isolated developer accounts with customized environments.
 * **[FPGA Development VMs](file:///docs/provisioning/fpga-vms.md)** — Hypervisor settings, JTAG USB rules, and resources for local VMs.

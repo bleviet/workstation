@@ -80,3 +80,4 @@ features:
     oss: false
   xrdp: false
   xpra: false
+  keepassxc: false  # macOS: KeePassXC, SSH agent, ssh client files

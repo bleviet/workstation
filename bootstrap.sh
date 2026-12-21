@@ -4,6 +4,32 @@
 
 set -euo pipefail
 
+usage() {
+  cat <<'USAGE'
+Usage: ./bootstrap.sh [--host NAME] [--private-repo URL]
+
+  --host NAME          name of this machine in your private inventory;
+                       remembered in ~/.config/workstation/host
+  --private-repo URL   clone your private repo first (needs the SSH keys:
+                       run kp-unlock before)
+
+Without a private inventory the machine is set up as localhost.
+WORKSTATION_PRIVATE_DIR: folder of the private repo, with inventory/hosts.yml
+                         (default ~/workspace/nas/homelab)
+USAGE
+}
+
+HOST_NAME=""
+PRIVATE_REPO=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --host)         HOST_NAME="${2:?--host needs a name}"; shift 2 ;;
+    --private-repo) PRIVATE_REPO="${2:?--private-repo needs a URL}"; shift 2 ;;
+    -h|--help)      usage; exit 0 ;;
+    *)              echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # Ansible reads ansible.cfg (inventory, roles_path) from the current directory.
 cd "$ROOT_DIR"
@@ -74,6 +100,35 @@ fi
 echo "Installing Ansible collections..."
 ansible-galaxy collection install -r "$ROOT_DIR/requirements.yml"
 
+# ── Private inventory (optional) ─────────────────────────────────────────────
+HOST_FILE="$HOME/.config/workstation/host"
+PRIVATE_DIR="${WORKSTATION_PRIVATE_DIR:-$HOME/workspace/nas/homelab}"
+PRIVATE_INVENTORY="$PRIVATE_DIR/inventory/hosts.yml"
+AGENT_SOCK="$HOME/.ssh/agent.sock"
+if [ -S "$AGENT_SOCK" ]; then export SSH_AUTH_SOCK="$AGENT_SOCK"; fi
+
+if [ -n "$HOST_NAME" ]; then
+  mkdir -p "$(dirname "$HOST_FILE")"
+  printf '%s\n' "$HOST_NAME" > "$HOST_FILE"
+elif [ -f "$HOST_FILE" ]; then
+  HOST_NAME="$(cat "$HOST_FILE")"
+fi
+
+if [ -n "$PRIVATE_REPO" ] && [ ! -e "$PRIVATE_DIR" ]; then
+  echo "Cloning your private repo to $PRIVATE_DIR..."
+  git clone "$PRIVATE_REPO" "$PRIVATE_DIR"
+fi
+
+PLAY_ARGS=(--limit localhost)
+if [ -n "$HOST_NAME" ] && [ -f "$PRIVATE_INVENTORY" ]; then
+  PLAY_ARGS=(-i "$ROOT_DIR/ansible/inventory/hosts.yml" -i "$PRIVATE_INVENTORY" --limit "$HOST_NAME")
+  echo "Using the private inventory as $HOST_NAME."
+elif [ -n "$HOST_NAME" ]; then
+  echo "No private inventory at $PRIVATE_INVENTORY yet: setting up as localhost."
+  echo "Next: put the KeePass database in place, run kp-unlock, then"
+  echo "  ./bootstrap.sh --private-repo <URL of your private repo>"
+fi
+
 echo "Running provisioning playbook..."
 if [ "$OS_ID" != "macos" ]; then
   # --ask-become-pass causes "Duplicate become password prompt" errors under WSL
@@ -86,5 +141,5 @@ if [ "$OS_ID" != "macos" ]; then
   trap 'sudo rm -f /etc/sudoers.d/99-ansible-nopasswd' EXIT
 fi
 
-# Limit to localhost — bootstrap provisions only the machine it runs on.
-ansible-playbook "$ROOT_DIR/ansible/site.yml" --limit localhost
+# Always limited to one host: bootstrap provisions only the machine it runs on.
+ansible-playbook "$ROOT_DIR/ansible/site.yml" "${PLAY_ARGS[@]}"
