@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# kp-doctor: check the KeePassXC -> ssh-agent -> ssh/git chain and say what to
+# do about each problem. Changes nothing.
+#
+# Usage: kp-doctor [ssh-host...]     hosts to try a login on (default: github.com)
+#   KEEPASS_DB   database (default ~/workspace/nas/keepass/mp.kdbx, see kp-sync)
+# Exit code: 0 all good, 1 at least one problem.
+set -uo pipefail
+
+case "${1:-}" in -h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+
+bad=0
+ok()   { printf 'ok    %s\n' "$*"; }
+note() { printf 'note  %s\n' "$*"; }
+fail() { printf 'FAIL  %s\n' "$1"; [ -n "${2:-}" ] && printf '      -> %s\n' "$2"; bad=1; }
+
+sock="$HOME/.ssh/agent.sock"
+db="${KEEPASS_DB:-$HOME/workspace/nas/keepass/mp.kdbx}"
+again="run the workstation playbook again"
+
+# ── KeePassXC ────────────────────────────────────────────────────────────────
+if [ -x /Applications/KeePassXC.app/Contents/MacOS/KeePassXC ] || command -v keepassxc >/dev/null 2>&1; then
+  ok "KeePassXC is installed"
+else
+  fail "KeePassXC is not installed" "$again"
+fi
+if [ "$(uname -s)" = Darwin ]; then
+  ini="Library/Application Support/KeePassXC/keepassxc.ini"; local_ini="Library/Caches/KeePassXC/keepassxc.ini"
+  if grep -qx 'Enabled=true' <(sed -n '/^\[SSHAgent\]/,/^\[[^S]/p' "$HOME/$ini" 2>/dev/null) &&
+     grep -qxF "AuthSockOverride=$sock" "$HOME/$local_ini" 2>/dev/null; then
+    ok "KeePassXC uses the agent at ~/.ssh/agent.sock"
+  else
+    fail "KeePassXC is not set to use ~/.ssh/agent.sock" "quit KeePassXC, then $again"
+  fi
+fi
+if [ -f "$db" ]; then ok "database found: $db"; else fail "database not found: $db" "copy it from another machine, or set KEEPASS_DB"; fi
+
+# ── Agent and keys ───────────────────────────────────────────────────────────
+rc=0; keys=$(SSH_AUTH_SOCK="$sock" ssh-add -L 2>/dev/null) || rc=$?
+case "$rc" in
+  0) ok "agent holds $(printf '%s\n' "$keys" | wc -l | tr -d ' ') key(s)" ;;
+  1) keys=""; fail "agent is running but has no keys" "kp-unlock" ;;
+  *) keys=""; fail "no agent at ~/.ssh/agent.sock" "$again" ;;
+esac
+if [ "${SSH_AUTH_SOCK:-}" = "$sock" ]; then ok "this shell uses that agent"; else fail "this shell uses another agent: ${SSH_AUTH_SOCK:-none}" "open a new terminal"; fi
+
+found=0
+for pub in "$HOME"/.ssh/*.pub; do
+  [ -f "$pub" ] || continue
+  found=1
+  [ -n "$keys" ] || break
+  if printf '%s\n' "$keys" | grep -qF "$(awk '{print $2; exit}' "$pub")"; then
+    ok "$(basename "$pub") matches a loaded key"
+  else
+    fail "$(basename "$pub") has no matching key in the agent" "check that entry's SSH Agent settings in KeePassXC"
+  fi
+done
+[ "$found" = 1 ] || fail "no public keys in ~/.ssh" "$again with your private inventory"
+
+# ── Git hooks ────────────────────────────────────────────────────────────────
+for hooks in "$HOME"/workspace/*/*/.githooks "$HOME"/workspace/*/*/*/.githooks; do
+  [ -d "$hooks" ] || continue
+  repo="${hooks%/.githooks}"
+  [ -e "$repo/.git" ] || continue
+  if [ "$(git -C "$repo" config core.hooksPath 2>/dev/null)" = .githooks ]; then
+    ok "git hooks on: ${repo#"$HOME"/workspace/}"
+  else
+    note "git hooks off: ${repo#"$HOME"/workspace/} (git -C $repo config core.hooksPath .githooks)"
+  fi
+done
+
+# ── Logins ───────────────────────────────────────────────────────────────────
+# "Authenticated to" in the debug output works for git servers without a shell.
+[ $# -gt 0 ] || set -- github.com
+for host in "$@"; do
+  out=$(ssh -v -T -o BatchMode=yes -o ConnectTimeout=8 "$host" true </dev/null 2>&1)
+  if grep -q '^Authenticated to' <<<"$out"; then ok "login: $host"
+  elif grep -q 'Host key verification failed' <<<"$out"; then fail "login: $host: unknown host key" "ssh $host once and check the fingerprint"
+  else fail "login: $host: $(tail -1 <<<"$out")"; fi
+done
+
+exit "$bad"

@@ -132,6 +132,15 @@ kp-unlock() {
   db="${KEEPASS_DB:-$(_kpxc_default_db)}"
   [ -f "$db" ] || { echo "kp-unlock: database not found: $db (clone your KeePass git repo to ~/workspace/nas/keepass, or set KEEPASS_DB)" >&2; return 1; }
 
+  # KeePassXC loads the keys into the agent at ~/.ssh/agent.sock. A terminal
+  # opened before that agent existed still points at another one (macOS: the
+  # system agent), where old keys would look like "already unlocked".
+  if ! _kpxc_win && [ -S "$HOME/.ssh/agent.sock" ] && [ "${SSH_AUTH_SOCK:-}" != "$HOME/.ssh/agent.sock" ]; then
+    local rc=0
+    SSH_AUTH_SOCK="$HOME/.ssh/agent.sock" ssh-add -l >/dev/null 2>&1 || rc=$?
+    [ "$rc" -ne 2 ] && export SSH_AUTH_SOCK="$HOME/.ssh/agent.sock"
+  fi
+
   # Keys in the agent = unlocked, wherever KeePassXC runs. Checked first: the
   # process check cannot see other login sessions (e.g. over SSH on Windows).
   if _kpxc_keys; then echo "kp-unlock: already unlocked"; _kpxc_list_keys; _kpxc_sync "$db"; return 0; fi
