@@ -11,7 +11,7 @@ Run from repo root (required — `ansible.cfg` sets `inventory = ansible/invento
 and `roles_path = ansible/roles`).
 
 ```bash
-./bootstrap.sh                                  # local bare-metal install: pip installs ansible-core,
+./bootstrap.sh                                  # local bare-metal install: ansible via pip (uv tool on macOS),
                                                 #   pulls collections, runs ansible/site.yml --limit localhost
 ansible-playbook ansible/site.yml -K            # re-provision current host (prompts for sudo)
 ansible-playbook ansible/site.yml -l <host>     # a host from ansible/inventory/hosts.yml
@@ -51,8 +51,8 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
 ## Ansible constraints
 
 - **ansible-core >= 2.15 is asserted** by a pre_task in `ansible/site.yml`.
-  System apt packages are too old — `bootstrap.sh` installs `>=2.17` via
-  pip, with a `--break-system-packages` fallback for PEP 668 hosts, and patches
+  System apt packages are too old — `bootstrap.sh` installs `>=2.17`: on macOS
+  with `uv tool install` (own venv, commands in `~/.local/bin`), on Linux via pip, with a `--break-system-packages` fallback for PEP 668 hosts, and patches
   `~/.bashrc` PATH. If `ansible` is not found, that PATH is the usual cause.
 - **Role order in `site.yml` is load-bearing** (`user → packages → dev-tools →
   shell → chezmoi → fonts → ssh → nas-mount → workspace → optional fpga → desktop roles → xrdp → xpra`). Respect it
@@ -75,7 +75,7 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
   host in `ansible/inventory/host_vars/<hostname>.yml`. `desktop*` profiles gate
   the `desktop`/`gnome`/`xfce`/`i3wm` roles in `site.yml`.
 - `features.{editor,fpga,xrdp,xpra}` are conservative-by-default; enable per host
-  (`localhost` auto-enables `xpra` on WSL2 + macOS). `xpra` is server-side on
+  (`localhost` auto-enables `xpra` on WSL2 only; opt-in on macOS). `xpra` is server-side on
   Debian/Ubuntu only, client-side on macOS; it never restarts a running session (that kills
   GUI apps). See `docs/provisioning/xpra-remote-gui.md`.
   Any `features.fpga.*` sub-flag pulls shared USB/JTAG libs + groups. `features.fpga`

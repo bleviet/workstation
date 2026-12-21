@@ -5,6 +5,8 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# Ansible reads ansible.cfg (inventory, roles_path) from the current directory.
+cd "$ROOT_DIR"
 
 detect_os() {
   if [ "$(uname)" = "Darwin" ]; then
@@ -32,18 +34,18 @@ case "$OS_ID" in
       echo "Please install Homebrew first: https://brew.sh/" >&2
       exit 1
     fi
-    if ! command -v pip3 >/dev/null 2>&1; then
-      echo "pip3 not found, installing python via Homebrew..."
-      brew install python
-    fi
-    pip3 install --user --quiet "ansible-core>=2.17" || pip3 install --user --quiet --break-system-packages "ansible-core>=2.17"
-    if ! grep -q 'local/bin' "$HOME/.zshrc" 2>/dev/null; then
-      echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.zshrc"
-    fi
-    if ! grep -q 'local/bin' "$HOME/.bashrc" 2>/dev/null; then
-      echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$HOME/.bashrc"
-    fi
+    # Ansible lives in its own uv venv: Apple's Python 3.9 is too old for
+    # ansible-core >= 2.17. uv goes where the dev-tools role expects it, so the
+    # role finds it and skips its own install.
     export PATH="$HOME/.local/bin:$PATH"
+    UV_BIN="$HOME/.local/bin/uv"
+    if [ ! -x "$UV_BIN" ]; then
+      echo "Installing uv..."
+      # The dotfiles put ~/.local/bin on PATH; keep the installer out of shell profiles.
+      curl -LsSf https://astral.sh/uv/install.sh |
+        env UV_INSTALL_DIR="$HOME/.local/bin" UV_NO_MODIFY_PATH=1 sh
+    fi
+    "$UV_BIN" tool install --python 3.13 "ansible-core>=2.17"
     ;;
   debian|ubuntu)
     run_as_root apt-get update -y
