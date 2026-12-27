@@ -58,15 +58,15 @@
   loop_control:
     label: "{{ item.binary }} -> {{ dev_tools_bin_dir }}/{{ item.binary }}"
 
-# Config: dotfiles/dot_config/kitty. Homebrew refuses to install a cask over an
-# app that was installed by hand, so leave an existing kitty.app alone.
-- name: Check for kitty.app
+# Config: dotfiles/dot_config/ghostty. Homebrew refuses to install a cask over an
+# app that was installed by hand, so leave an existing Ghostty.app alone.
+- name: Check for Ghostty.app
   ansible.builtin.stat:
-    path: /Applications/kitty.app
-  register: kitty_app
+    path: /Applications/Ghostty.app
+  register: ghostty_app
 
-- name: Install kitty (macOS Cask)
+- name: Install Ghostty (macOS Cask)
   community.general.homebrew_cask:
-    name: kitty
+    name: ghostty
     state: present
-  when: not kitty_app.stat.exists
+  when: not ghostty_app.stat.exists

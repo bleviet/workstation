@@ -6,7 +6,6 @@ i3wm_packages:
   - dunst
   - picom
   - feh
-  - kitty
   - lightdm
   - lightdm-gtk-greeter
   - arandr

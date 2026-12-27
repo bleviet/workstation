@@ -8,11 +8,11 @@ any) is installed. Set it in `ansible/inventory/host_vars/<hostname>.yml`:
 | Profile | Description |
 |---|---|
 | `headless` | No GUI — SSH + X11 forwarding only |
-| `desktop-gnome` | GNOME Shell + GDM + kitty |
-| `desktop-xfce` | XFCE 4 + LightDM + kitty |
-| `desktop-i3wm` | i3wm + LightDM + polybar/rofi/dunst/picom + kitty |
+| `desktop-gnome` | GNOME Shell + GDM + Ghostty |
+| `desktop-xfce` | XFCE 4 + LightDM + Ghostty |
+| `desktop-i3wm` | i3wm + LightDM + polybar/rofi/dunst/picom + Ghostty |
 
-macOS always uses `headless` (no Linux desktop roles); kitty is installed there
+macOS always uses `headless` (no Linux desktop roles); Ghostty is installed there
 by the `dev-tools` role as a Homebrew cask.
 
 SSH and X11 forwarding (`X11Forwarding yes`, `AllowAgentForwarding yes`) are
@@ -160,7 +160,7 @@ ansible/
     fonts/                # Nerd Fonts
     ssh/                  # openssh-server + X11 forwarding (always on; WSL2 LAN port 2222 when wsl2_ssh_enabled)
     keepassxc/            # KeePassXC, its options, ssh client files (features.keepassxc)
-    desktop/              # Xorg base + kitty (when profile contains 'desktop')
+    desktop/              # Xorg base + Ghostty (when profile contains 'desktop')
     gnome/                # GNOME Shell + GDM (desktop-gnome)
     xfce/                 # XFCE 4 + LightDM (desktop-xfce)
     i3wm/                 # i3wm stack + LightDM (desktop-i3wm)
@@ -185,7 +185,7 @@ flowchart TD
     
     CheckProfile -- "headless" --> CheckFpga
     
-    CheckProfile -- "desktop-*" --> RoleDesktop["8. desktop role (X11 base + kitty)"]
+    CheckProfile -- "desktop-*" --> RoleDesktop["8. desktop role (X11 base + Ghostty)"]
     RoleDesktop --> CheckGnome{"Which desktop profile?"}
     
     CheckGnome -- "desktop-gnome" --> RoleGnome["9a. gnome role (GNOME shell + GDM)"]

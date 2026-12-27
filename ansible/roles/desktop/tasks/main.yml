@@ -30,3 +30,7 @@
     state: present
   become: true
 
+- name: Install Ghostty
+  ansible.builtin.include_tasks: ghostty.yml
+  vars:
+    desktop_ghostty_deb: "{{ desktop_ghostty_debs[ansible_facts['distribution_release']] | default({}) }}"

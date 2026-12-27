@@ -1,0 +1,66 @@
+---
+# Ghostty, the default terminal. Config: dotfiles/dot_config/ghostty.
+# Ubuntu 26.04 and later have it in the archive. Debian 13 and Ubuntu 24.04 do
+# not: they get the community .deb that ghostty.org links to, pinned by version
+# and checksum (desktop_ghostty_debs).
+- name: Install Ghostty (distribution package)
+  ansible.builtin.apt:
+    name: ghostty
+    state: present
+  become: true
+  when: desktop_ghostty_deb | length == 0
+
+- name: Install Ghostty (community package)
+  when: desktop_ghostty_deb | length > 0
+  block:
+    - name: Check the installed Ghostty version
+      ansible.builtin.command: dpkg-query -W -f '${db:Status-Status} ${Version}' ghostty
+      register: desktop_ghostty_installed
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    # Upstream versions only (1.4.0, without -0~ppa2); never downgrades.
+    - name: Install the pinned Ghostty package
+      when: >-
+        not desktop_ghostty_installed.stdout.startswith('installed ') or
+        desktop_ghostty_installed.stdout.split(' ')[1].split('-')[0]
+        is version(desktop_ghostty_deb.version, '<')
+      become: true
+      block:
+        - name: Create a temp dir for the Ghostty package
+          ansible.builtin.tempfile:
+            state: directory
+            suffix: _ghostty
+          register: desktop_ghostty_tmp
+
+        - name: Download the Ghostty package
+          ansible.builtin.get_url:
+            url: "{{ desktop_ghostty_deb.url }}"
+            checksum: "sha256:{{ desktop_ghostty_deb.sha256 }}"
+            dest: "{{ desktop_ghostty_tmp.path }}/ghostty.deb"
+            mode: "0644"
+          register: desktop_ghostty_download
+          until: desktop_ghostty_download is succeeded
+          retries: 3
+          delay: 5
+
+        - name: Install the Ghostty package
+          ansible.builtin.apt:
+            deb: "{{ desktop_ghostty_tmp.path }}/ghostty.deb"
+
+      always:
+        - name: Remove the temp dir of the Ghostty package
+          ansible.builtin.file:
+            path: "{{ desktop_ghostty_tmp.path }}"
+            state: absent
+          when: desktop_ghostty_tmp.path is defined
+
+# What i3 (Mod+Enter), XFCE and other programs open as "the terminal".
+- name: Make Ghostty the default terminal
+  community.general.alternatives:
+    name: x-terminal-emulator
+    link: /usr/bin/x-terminal-emulator
+    path: /usr/bin/ghostty
+    priority: 50
+  become: true

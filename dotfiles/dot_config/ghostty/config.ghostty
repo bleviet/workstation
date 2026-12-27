@@ -1,0 +1,10 @@
+# Only the settings that differ from the Ghostty defaults.
+# Full reference: https://ghostty.org/docs/config
+# The default font is a built-in JetBrains Mono with Nerd Font symbols.
+
+font-size = 14
+theme = Catppuccin Mocha
+
+# Servers do not know Ghostty's own xterm-ghostty, which breaks tmux, less and
+# the Backspace key over ssh.
+term = xterm-256color
