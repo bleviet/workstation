@@ -1,0 +1,6 @@
+---
+# macOS starts it again by itself. Not running (no desktop session) is fine.
+- name: Reload the screenshot settings
+  ansible.builtin.command: killall SystemUIServer
+  changed_when: false
+  failed_when: false

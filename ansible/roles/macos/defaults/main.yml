@@ -1,0 +1,4 @@
+---
+# Where Cmd+Shift+3/4 puts screenshots: clipboard (as on Windows) or file.
+# Screen recordings are always saved as files.
+macos_screenshot_target: clipboard

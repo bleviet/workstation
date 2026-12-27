@@ -17,6 +17,7 @@
 #   desktop-i3wm  — i3wm + LightDM
 #
 # Then, on every host: keyboard (Caps Lock acts as Ctrl; keyboard_caps_to_ctrl)
+# and on macOS: macos (system preferences)
 #
 # Usage:
 #   ansible-playbook playbooks/site.yml -K
@@ -97,6 +98,10 @@
     - role: keyboard
       when: keyboard_caps_to_ctrl | bool
       tags: [keyboard]
+    # macOS preferences (screenshots to the clipboard)
+    - role: macos
+      when: ansible_facts['os_family'] == 'Darwin'
+      tags: [macos]
     - role: xrdp
       when: "features.xrdp | default(false) and ansible_facts['os_family'] != 'Darwin'"
     # Server on Debian/Ubuntu (after ssh — clients attach over sshd), client on macOS.

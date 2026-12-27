@@ -1,0 +1,10 @@
+---
+# Same setting as Cmd+Shift+5 > Options > Save to. macOS 27 has separate keys
+# for screenshots and recordings; older versions may only know `target`.
+- name: Set where screenshots go
+  community.general.osx_defaults:
+    domain: com.apple.screencapture
+    key: target-screenshot
+    type: string
+    value: "{{ macos_screenshot_target }}"
+  notify: Reload the screenshot settings
