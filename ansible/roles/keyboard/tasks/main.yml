@@ -1,0 +1,17 @@
+---
+# The machine with the physical keyboard does the mapping. VMs and remote
+# sessions already receive Ctrl from it; mapping there as well does no harm.
+- name: Map Caps Lock to Ctrl (macOS)
+  ansible.builtin.include_tasks: macos.yml
+  when: ansible_facts['os_family'] == 'Darwin'
+
+- name: Map Caps Lock to Ctrl (Linux)
+  ansible.builtin.include_tasks: linux.yml
+  when:
+    - ansible_facts['os_family'] == 'Debian'
+    - not (keyboard_is_wsl | bool)
+    - not (in_container | default(false) | bool)
+
+- name: Check the mapping on the Windows side (WSL)
+  ansible.builtin.include_tasks: wsl.yml
+  when: keyboard_is_wsl | bool

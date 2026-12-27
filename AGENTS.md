@@ -45,6 +45,7 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
 .\scripts\attach-jtag-usb.ps1 -Distro wsl-fpga-dev -List  # list all USB devices
 .\scripts\setup-windows-ssh.ps1                      # expose Windows (:22) + WSL2 (:2222) SSH on LAN
 .\scripts\setup-windows-ssh.ps1 -WslDistro wsl-fpga-dev   # target a specific WSL2 instance
+.\scripts\remap-caps-lock.ps1 [-Remove]              # Caps Lock -> Left Ctrl on Windows (elevates itself; restart after)
 .\scripts\optimize-windows-network.ps1 [-FixBridge]   # report / remove a Wi-Fi-only network bridge (stalled downloads, SMB, Xpra)
 ./scripts/setup-wsl-ssh.sh                           # standalone WSL2 sshd setup on port 2222 (automated for wsl_instances)
 ./scripts/check-xpra-remote.sh                       # verify sshd/xpra session/portproxy/no Wi-Fi bridge from inside WSL2
@@ -57,7 +58,7 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
   with `uv tool install` (own venv, commands in `~/.local/bin`), on Linux via pip, with a `--break-system-packages` fallback for PEP 668 hosts, and patches
   `~/.bashrc` PATH. If `ansible` is not found, that PATH is the usual cause.
 - **Role order in `site.yml` is load-bearing** (`user → packages → dev-tools →
-  shell → chezmoi → fonts → ssh → keepassxc → nas-mount → workspace → optional fpga → desktop roles → xrdp → xpra`). Respect it
+  shell → chezmoi → fonts → ssh → keepassxc → nas-mount → workspace → optional fpga → desktop roles → keyboard → xrdp → xpra`). Respect it
   when reordering or adding roles.
 - **Idempotency is enforced by the container tests**: `tests/container/Dockerfile.*`
   run the playbook twice and assert `changed=0.*failed=0`. Any role change must
@@ -92,6 +93,10 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
   repo lists) belongs in the private inventory, never here. The role must not
   restart a running agent (drops the keys) or manage `keepassxc.ini` as a whole
   (holds a private KeeShare key). See `docs/provisioning/keepassxc.md`.
+- `keyboard_caps_to_ctrl` (role `keyboard`, on everywhere): Caps Lock acts as Left
+  Ctrl. Deliberately not a `features.*` flag: a host's own `features` replaces the
+  whole dict. On WSL the role only checks the Windows registry; the change itself is
+  `scripts/remap-caps-lock.ps1`. See `docs/provisioning/keyboard.md`.
 - `scripts/add_dev_host.py` scaffolds a new host_var + inventory entry (and can
   run the playbook with `--run`).
 

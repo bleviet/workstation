@@ -1,0 +1,20 @@
+#!/bin/sh
+# Managed by Ansible (keyboard role). Caps Lock acts as Left Ctrl on macOS.
+# Does nothing if every connected keyboard already has the mapping. Otherwise
+# it sets it, replacing any other hidutil UserKeyMapping.
+set -eu
+
+# USB HID usages: 0x700000039 = Caps Lock, 0x7000000E0 = Left Control.
+# hidutil prints them in decimal, Dst before Src.
+if /usr/bin/hidutil property --matching keyboard --get UserKeyMapping | /usr/bin/awk '
+  / UserKeyMapping /     { keyboards++ }
+  /MappingDst = /        { to_ctrl = /= 30064771296;/ }
+  /MappingSrc = 30064771129;/ && to_ctrl { mapped++ }
+  END { exit !(keyboards > 0 && mapped >= keyboards) }'
+then
+  exit 0
+fi
+
+/usr/bin/hidutil property --set '{"UserKeyMapping":[{
+  "HIDKeyboardModifierMappingSrc":0x700000039,
+  "HIDKeyboardModifierMappingDst":0x7000000E0}]}' >/dev/null

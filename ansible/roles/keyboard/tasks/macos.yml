@@ -1,0 +1,45 @@
+---
+# hidutil needs no root, but macOS forgets the mapping at a restart and when a
+# keyboard is unplugged. A login item sets it and re-checks every minute.
+- name: Create the folders for the Caps Lock login item
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ dev_user_home }}/.local/bin"
+    - "{{ dev_user_home }}/Library/LaunchAgents"
+
+- name: Install the Caps Lock script
+  ansible.builtin.copy:
+    src: caps-to-ctrl
+    dest: "{{ dev_user_home }}/.local/bin/caps-to-ctrl"
+    mode: "0755"
+
+- name: Place the Caps Lock login item
+  ansible.builtin.template:
+    src: caps-to-ctrl.plist.j2
+    dest: "{{ dev_user_home }}/Library/LaunchAgents/{{ keyboard_agent_label }}.plist"
+    mode: "0644"
+  register: keyboard_agent_plist
+
+- name: Check whether the Caps Lock login item is loaded
+  ansible.builtin.command: "launchctl print gui/{{ ansible_facts['user_uid'] }}/{{ keyboard_agent_label }}"
+  register: keyboard_agent_loaded
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Unload the outdated Caps Lock login item
+  ansible.builtin.command: "launchctl bootout gui/{{ ansible_facts['user_uid'] }}/{{ keyboard_agent_label }}"
+  when:
+    - keyboard_agent_plist is changed
+    - keyboard_agent_loaded.rc == 0
+  changed_when: true
+
+- name: Load the Caps Lock login item
+  ansible.builtin.command: >-
+    launchctl bootstrap gui/{{ ansible_facts['user_uid'] }}
+    "{{ dev_user_home }}/Library/LaunchAgents/{{ keyboard_agent_label }}.plist"
+  when: keyboard_agent_plist is changed or keyboard_agent_loaded.rc != 0
+  changed_when: true

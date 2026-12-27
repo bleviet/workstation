@@ -37,6 +37,9 @@ For `localhost` the default is **`desktop-xfce`** (XFCE 4 + LightDM). To change
 it, edit that file before running `bootstrap.sh` — see
 [Host configuration](host-configuration.md) for all available profiles.
 
+Caps Lock acts as Left Ctrl afterwards. On Windows (also for WSL) run
+`.\scripts\remap-caps-lock.ps1` once — see [Caps Lock as Left Ctrl](keyboard.md).
+
 ## Daily use
 
 ```bash

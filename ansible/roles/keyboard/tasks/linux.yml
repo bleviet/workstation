@@ -1,0 +1,80 @@
+---
+# /etc/default/keyboard is read by the text console, Xorg (XFCE, i3) and the
+# login screens. It comes with keyboard-configuration (a dependency of Xorg);
+# a server without that package has no keyboard settings to change.
+- name: Look for the system keyboard settings
+  ansible.builtin.stat:
+    path: "{{ keyboard_xkb_file }}"
+  register: keyboard_xkb_stat
+
+- name: Set the XKB option for the console and Xorg
+  when: keyboard_xkb_stat.stat.exists
+  block:
+    - name: Read the system keyboard settings
+      ansible.builtin.slurp:
+        src: "{{ keyboard_xkb_file }}"
+      register: keyboard_xkb_content
+
+    # Keeps the options that are already there (e.g. a compose key).
+    - name: Add the XKB option
+      ansible.builtin.lineinfile:
+        path: "{{ keyboard_xkb_file }}"
+        regexp: '^XKBOPTIONS='
+        line: 'XKBOPTIONS="{{ (keyboard_xkb_current + [keyboard_xkb_option]) | unique | join(",") }}"'
+      become: true
+      vars:
+        keyboard_xkb_match: >-
+          {{ keyboard_xkb_content.content | b64decode
+             | regex_findall('(?m)^XKBOPTIONS=["\x27]?([^"\x27\n]*)') }}
+        keyboard_xkb_current: >-
+          {{ (keyboard_xkb_match | last | default('')).split(',')
+             | map('trim') | reject('equalto', '') | list }}
+      notify:
+        - Apply the keyboard settings to Xorg
+        - Save the keyboard settings for the console
+
+# GNOME keeps its own XKB options. This is the default for all users; options
+# a user has set (gsettings, Tweaks) win over it.
+- name: Look for GNOME
+  ansible.builtin.stat:
+    path: /usr/bin/gnome-shell
+  register: keyboard_gnome
+
+- name: Set the XKB option for GNOME
+  when: keyboard_gnome.stat.exists
+  become: true
+  block:
+    - name: Install the dconf command
+      ansible.builtin.apt:
+        name: dconf-cli
+        state: present
+
+    - name: Create the dconf folders
+      ansible.builtin.file:
+        path: "{{ keyboard_dconf_dir }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - profile
+        - db/local.d
+
+    - name: Let user sessions read the system-wide dconf defaults
+      ansible.builtin.lineinfile:
+        path: "{{ keyboard_dconf_dir }}/profile/user"
+        line: "{{ item }}"
+        create: true
+        mode: "0644"
+      loop:
+        - user-db:user
+        - system-db:local
+      notify: Update the dconf database
+
+    - name: Set the GNOME default
+      ansible.builtin.copy:
+        content: |
+          # Managed by Ansible (keyboard role).
+          [org/gnome/desktop/input-sources]
+          xkb-options=['{{ keyboard_xkb_option }}']
+        dest: "{{ keyboard_dconf_dir }}/db/local.d/10-keyboard"
+        mode: "0644"
+      notify: Update the dconf database

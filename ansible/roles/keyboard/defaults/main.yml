@@ -1,0 +1,18 @@
+---
+# Caps Lock acts as Left Ctrl, on every system.
+# A plain variable, not a features.* flag: a host that sets its own `features`
+# replaces the whole dict and would silently lose it.
+# false = this role does nothing; see docs/provisioning/keyboard.md to undo.
+keyboard_caps_to_ctrl: true
+
+# macOS login item
+keyboard_agent_label: local.caps-to-ctrl
+
+# ── Per OS (not meant to be changed) ────────────────────────────────────────
+keyboard_xkb_option: ctrl:nocaps
+keyboard_xkb_file: /etc/default/keyboard
+keyboard_dconf_dir: /etc/dconf
+# Containers on a WSL host also report a Microsoft kernel, hence the second test.
+keyboard_is_wsl: >-
+  {{ ansible_facts['kernel'] | lower is search('microsoft') and
+     not (in_container | default(false) | bool) }}

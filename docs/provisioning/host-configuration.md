@@ -121,6 +121,7 @@ overridden per group or host:
 | `neovim_repo` / `neovim_asset` | Where Neovim is downloaded from (latest release) |
 | `node_version` | Node.js version (nvm itself: latest release) |
 | `profile` | Default environment profile |
+| `keyboard_caps_to_ctrl` | Caps Lock acts as Left Ctrl, default `true` (see [keyboard.md](keyboard.md)) |
 | `dev_user` | Developer account to create and provision (default: SSH user) |
 
 See [custom-user.md](custom-user.md) for provisioning a machine for a user
@@ -162,6 +163,7 @@ ansible/
     gnome/                # GNOME Shell + GDM (desktop-gnome)
     xfce/                 # XFCE 4 + LightDM (desktop-xfce)
     i3wm/                 # i3wm stack + LightDM (desktop-i3wm)
+    keyboard/             # Caps Lock acts as Left Ctrl (keyboard_caps_to_ctrl)
     fpga/                 # FPGA runtime libs + udev rules (per sub-flag)
     xrdp/                 # xrdp RDP server (features.xrdp)
 

@@ -1,0 +1,25 @@
+---
+# Windows owns the keyboard of a WSL machine. The mapping is in HKLM and needs
+# an administrator (UAC prompt), so this only checks it and shows the command.
+- name: Read the Windows key mapping
+  ansible.builtin.command:
+    argv:
+      - /mnt/c/Windows/System32/reg.exe
+      - query
+      - HKLM\SYSTEM\CurrentControlSet\Control\Keyboard Layout
+      - /v
+      - Scancode Map
+  register: keyboard_scancode_map
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# 1D003A00 = send Left Ctrl (1D) for Caps Lock (3A)
+- name: Show how to map Caps Lock on Windows
+  ansible.builtin.debug:
+    msg:
+      - "Caps Lock is not mapped to Ctrl on Windows yet (or that could not be checked)."
+      - "Run once in this repo, confirm the UAC prompt, then restart Windows:"
+      - "  WSL:        powershell.exe -ExecutionPolicy Bypass -File \"$(wslpath -w scripts/remap-caps-lock.ps1)\""
+      - "  PowerShell: powershell -ExecutionPolicy Bypass -File .\\scripts\\remap-caps-lock.ps1"
+  when: "'1D003A00' not in (keyboard_scancode_map.stdout | default('') | upper)"

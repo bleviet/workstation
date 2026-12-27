@@ -1,0 +1,18 @@
+---
+- name: Apply the keyboard settings to Xorg
+  ansible.builtin.command: udevadm trigger --subsystem-match=input --action=change
+  become: true
+  changed_when: false
+  failed_when: false
+
+# The console loads this cached keymap at boot.
+- name: Save the keyboard settings for the console
+  ansible.builtin.command: setupcon -k --save-only
+  become: true
+  changed_when: false
+  failed_when: false
+
+- name: Update the dconf database
+  ansible.builtin.command: dconf update
+  become: true
+  changed_when: false

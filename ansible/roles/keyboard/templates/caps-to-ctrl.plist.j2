@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Managed by Ansible (keyboard role). -->
+<plist version="1.0">
+  <dict>
+    <key>Label</key>
+    <string>{{ keyboard_agent_label }}</string>
+    <key>ProgramArguments</key>
+    <array>
+      <string>{{ dev_user_home }}/.local/bin/caps-to-ctrl</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <!-- Covers keyboards plugged in later. -->
+    <key>StartInterval</key>
+    <integer>60</integer>
+  </dict>
+</plist>

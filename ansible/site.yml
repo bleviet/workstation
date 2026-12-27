@@ -16,6 +16,8 @@
 #   desktop-xfce  — XFCE + LightDM
 #   desktop-i3wm  — i3wm + LightDM
 #
+# Then, on every host: keyboard (Caps Lock acts as Ctrl; keyboard_caps_to_ctrl)
+#
 # Usage:
 #   ansible-playbook playbooks/site.yml -K
 - name: Provision workstation
@@ -91,6 +93,10 @@
       when: "profile == 'desktop-xfce' and ansible_facts['os_family'] != 'Darwin'"
     - role: i3wm
       when: "profile == 'desktop-i3wm' and ansible_facts['os_family'] != 'Darwin'"
+    # Caps Lock -> Ctrl; after the desktop roles, which bring the XKB settings
+    - role: keyboard
+      when: keyboard_caps_to_ctrl | bool
+      tags: [keyboard]
     - role: xrdp
       when: "features.xrdp | default(false) and ansible_facts['os_family'] != 'Darwin'"
     # Server on Debian/Ubuntu (after ssh — clients attach over sshd), client on macOS.
