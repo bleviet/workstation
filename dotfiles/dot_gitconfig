@@ -12,7 +12,6 @@
 
 [delta]
     navigate = true
-    light = false
 
 [merge]
     conflictstyle = diff3
