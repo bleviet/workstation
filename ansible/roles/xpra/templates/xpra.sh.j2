@@ -12,6 +12,9 @@ _xpra_display() {
   fi
   export DISPLAY=:{{ xpra_display }}
   unset WAYLAND_DISPLAY XAUTHORITY
+  # GTK programs would still open on a Wayland desktop of this machine (on WSL:
+  # the Windows desktop).
+  export GDK_BACKEND=x11
 }
 
 # Takes over what tmux noted about the client that attached last (its

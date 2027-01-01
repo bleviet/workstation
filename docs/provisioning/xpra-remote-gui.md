@@ -211,6 +211,10 @@ the Xpra client. On the Mac, the `xpra` role sets up the same for `ssh <alias>`.
 `xpra.sh` only changes `DISPLAY` in SSH sessions. At the machine itself or over
 remote desktop (xrdp), GUI apps open on that desktop as usual.
 
+It also sets `GDK_BACKEND=x11`. Otherwise GTK apps such as GTKWave ignore `DISPLAY`
+if the machine has a Wayland desktop, and open there. On WSL that is the Windows
+desktop.
+
 A tmux session can be used from both. Its shells follow the client that attached
 last, from the next command on, even in panes that were already open. Programs that
 are already running stay where they are. A `DISPLAY` you set by hand stays until
@@ -237,6 +241,10 @@ another kind of client attaches.
   Measured with both settings from WSL2 to an Ubuntu VM on the same LAN (Xpra
   7.0, client settings as above): scrolling in Quartus' editor shows 25 instead
   of 5 updates per second, and a Vivado menu opens in about 85 instead of 170 ms.
+- **`--resize-display=yes`** on the server lets the session follow the size of the
+  client's screen. By default, it never gets larger than the local desktop was when
+  the session started. On WSL that is the Windows desktop, or the remote desktop
+  window you happened to use.
 - **`--audio=no --printing=no --webcam=no --mdns=no --notifications=no`** on both
   ends. These subsystems slow attach (CUPS polling timers) or hang shutdown
   (GStreamer `_audio_play`). `--speaker=off` alone still initialises audio capture.

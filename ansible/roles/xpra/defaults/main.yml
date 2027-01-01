@@ -30,10 +30,13 @@ xpra_display: 100
 # Server-side subsystems that are disabled to cut attach time and avoid
 # GStreamer/CUPS hangs. --audio=no is required; --speaker/--microphone=off
 # still initialise audio capture.
+# --resize-display=yes: by default, the session never gets larger than the local
+# desktop was when it started (on WSL: the Windows desktop).
 xpra_server_args:
   - --daemon=no
   - --exit-with-children=no
   - --start-via-proxy=no
+  - --resize-display=yes
   - --audio=no
   - --pulseaudio=no
   - --printing=no

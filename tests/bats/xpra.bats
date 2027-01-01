@@ -75,12 +75,12 @@ moves_between_ssh_and_desktop() {
 }
 
 @test "xpra: SSH shells use the xpra display" {
-  run "${CLEAN[@]}" "${SSH[@]}" DISPLAY=localhost:10.0 WAYLAND_DISPLAY=w bash -c ". $XPRA_SH; echo \$DISPLAY\${WAYLAND_DISPLAY-}"
-  [ "$output" = ":100" ]
+  run "${CLEAN[@]}" "${SSH[@]}" DISPLAY=localhost:10.0 WAYLAND_DISPLAY=w bash -c ". $XPRA_SH; echo \$DISPLAY\${WAYLAND_DISPLAY-} \$GDK_BACKEND"
+  [ "$output" = ":100 x11" ]
 }
 
 @test "xpra: desktop shells keep their display" {
-  run "${CLEAN[@]}" "${DESKTOP[@]}" bash -c ". $XPRA_SH; echo \$DISPLAY \$XAUTHORITY"
+  run "${CLEAN[@]}" "${DESKTOP[@]}" bash -c ". $XPRA_SH; echo \$DISPLAY \$XAUTHORITY\${GDK_BACKEND-}"
   [ "$output" = ":10.0 /desktop/auth" ]
 }
 
