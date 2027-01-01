@@ -62,7 +62,7 @@ ssh() {
     --min-speed={{ xpra_client_min_speed }} \
     --min-quality={{ xpra_client_min_quality }} \
     --auto-refresh-delay={{ xpra_client_auto_refresh_delay }} \
-    --audio=no --printing=no --webcam=no --mdns=no --notifications=no \
+    --splash=no --audio=no --printing=no --webcam=no --mdns=no --notifications=no \
     >"$log" 2>&1 &
   xpra_pid=$!
 

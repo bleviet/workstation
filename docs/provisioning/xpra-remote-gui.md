@@ -133,7 +133,7 @@ itself does nothing there. To use Ctrl as Ctrl instead, add `swap-keys = no` to
 `~/Library/Application Support/Xpra/xpra.conf`, outside the Ansible block.
 
 If no window opens after `ssh <alias>`, log in again. Xpra 7.0.3 fails to connect
-when you switch to another desktop (Space) in the first second.
+when macOS switches to another desktop (Space) in the first second.
 
 ### Windows client
 
@@ -241,6 +241,9 @@ another kind of client attaches.
   Measured with both settings from WSL2 to an Ubuntu VM on the same LAN (Xpra
   7.0, client settings as above): scrolling in Quartus' editor shows 25 instead
   of 5 updates per second, and a Vivado menu opens in about 85 instead of 170 ms.
+- **`splash=no`** on the Mac turns off Xpra's start window. It would pull you out of
+  a full-screen terminal at every `ssh <alias>`, and Xpra 7.0.3 then fails to
+  connect.
 - **`--resize-display=yes`** on the server lets the session follow the size of the
   client's screen. By default, it never gets larger than the local desktop was when
   the session started. On WSL that is the Windows desktop, or the remote desktop

@@ -36,7 +36,7 @@
   ansible.builtin.replace:
     path: "{{ dev_user_home }}/Library/Application Support/Xpra/xpra.conf"
     before: "# BEGIN ANSIBLE MANAGED BLOCK \\(xpra role\\)"
-    regexp: '^(\s*(?:ssh|min-speed|audio|printing|webcam|mdns|notifications)\s*=.*)$'
+    regexp: '^(\s*(?:ssh|min-speed|splash|audio|printing|webcam|mdns|notifications)\s*=.*)$'
     replace: '# \1   (set in the Ansible block below)'
   failed_when: false   # file may not exist yet; blockinfile creates it
 
@@ -51,6 +51,9 @@
       # Xpra already compresses frames.
       ssh = {{ xpra_client_ssh_command }}
       min-speed = {{ xpra_client_min_speed }}
+      # The start window makes macOS leave a full-screen terminal, and then xpra
+      # 7.0.3 fails to connect.
+      splash = no
       # Subsystems that slow attach or hang shutdown (GStreamer, CUPS polling).
       audio = no
       printing = no
