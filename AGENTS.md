@@ -51,6 +51,7 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
 ./scripts/setup-wsl-ssh.sh                           # standalone WSL2 sshd setup on port 2222 (automated for wsl_instances)
 ./scripts/check-xpra-remote.sh                       # verify sshd/xpra session/portproxy/no Wi-Fi bridge from inside WSL2
 ./scripts/build-xpra-windows.sh                      # Xpra client for Windows from source where xpra.org is blocked (run in MSYS2 UCRT64 on Windows)
+.\scripts\setup-xpra-attach.ps1 [-Xpra <dir>]         # `ssh <host>` on Windows/WSL also attaches Xpra (prints the ssh config lines, never edits that file)
 ```
 
 ## Ansible constraints
@@ -84,7 +85,8 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
   Debian/Ubuntu only, client-side on macOS; it never restarts a running session (that kills
   GUI apps). `xpra_build_from_source: true` builds it from PyPI with uv where xpra.org is blocked.
   `scripts/build-xpra-windows.sh` builds the Windows client with MSYS2. Both pin version and
-  checksum: change them together. See `docs/provisioning/xpra-remote-gui.md`.
+  checksum: change them together. `xpra.sh` picks `DISPLAY` only in SSH sessions and syncs it
+  from tmux (test: `tests/bats/xpra.bats`). See `docs/provisioning/xpra-remote-gui.md`.
   Any `features.fpga.*` sub-flag pulls shared USB/JTAG libs + groups. `features.fpga`
   must be a dict (`vivado`/`quartus`/`oss`), not a scalar — the `when` in `site.yml`
   relies on attribute access.

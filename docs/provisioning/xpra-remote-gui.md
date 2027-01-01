@@ -17,10 +17,11 @@ No extra ports are opened. Xpra tunnels through the existing sshd from the `ssh`
 | WSL2 / Linux | xpra from xpra.org, or [built from source](#networks-that-block-xpraorg) (distro packages are too old) | `xpra` role |
 | WSL2 / Linux | `~/.config/systemd/user/xpra-100.service` + linger (session starts at boot, survives detach) | `xpra` role |
 | WSL2 / Linux | `~/.local/bin/xpra-wm-server`: honours ICCCM synthetic UnmapNotify, which fixes Quartus' "Node Finder" black box | `xpra` role |
-| WSL2 / Linux | `~/.config/shell/xpra.sh`: in SSH sessions, `DISPLAY=:100` so GUI apps appear in Xpra | `xpra` role |
+| WSL2 / Linux | `~/.config/shell/xpra.sh`: in SSH sessions, `DISPLAY=:100` so GUI apps appear in Xpra, [also in tmux](#display-in-tmux-and-over-remote-desktop) | `xpra` role |
 | WSL2 | sshd on `:2222` (avoids Windows OpenSSH on `:22`) | `ssh` role (`wsl2_ssh_enabled`) |
 | Windows | OpenSSH, firewall, portproxy `:2222 → WSL2` | `scripts/setup-windows-ssh.ps1` |
 | Windows | Xpra client from xpra.org, or [built from source](#windows-client) | by hand, `scripts/build-xpra-windows.sh` |
+| Windows | `xpra-attach`: `ssh <host>` also [attaches Xpra](#attach-automatically-from-windows), from WSL, PowerShell and VS Code | `scripts/setup-xpra-attach.ps1` |
 | Windows | No Wi-Fi-only network bridge in the path (see [Troubleshooting](#troubleshooting-slow-or-stalling-transfers)) | `scripts/optimize-windows-network.ps1` |
 | macOS | Xpra.app, low-latency `~/Library/Application Support/Xpra/xpra.conf` block | `xpra` role |
 | macOS | `~/.config/shell/xpra_ssh.sh`: `ssh <alias>` auto-attaches Xpra and detaches on exit | `xpra` role (`xpra_client_hosts`) |
@@ -143,6 +144,50 @@ it elsewhere, copy it over and unpack it. Otherwise build a similar ZIP from sou
   role as well. The script also repairs a few errors in Xpra 7.0.3. It stops if a
   repair does not fit the new version.
 - **Tested** on Windows 11 (x86-64) with a fresh MSYS2.
+
+## Attach automatically from Windows
+
+With this, `ssh my-server` in a terminal or a VS Code Remote-SSH window also opens
+the Xpra client. On the Mac, the `xpra` role sets up the same for `ssh <alias>`.
+
+1. In PowerShell, without administrator rights:
+
+   ```powershell
+   .\scripts\setup-xpra-attach.ps1      # portable ZIP: add -Xpra <folder with Xpra.exe>
+   ```
+
+2. Add this to your ssh config, for each server that runs the Xpra session:
+
+   ```sshconfig
+   Host my-server
+     PermitLocalCommand yes
+     LocalCommand xpra-attach %r@%n:%p %h
+   ```
+
+   For `ssh` in WSL that is `~/.ssh/config` in WSL. For PowerShell and VS Code it is
+   `%USERPROFILE%\.ssh\config`.
+
+- **One client per server.** More logins, also from WSL and Windows at the same time,
+  use the client that is already running.
+- **The client stays** when you close the terminal, so your GUI apps stay visible. To
+  end it, use "Disconnect" in the menu of its tray icon. The apps keep running on the
+  server.
+- **Login must work without a password**, with a key in the ssh agent. Xpra opens a
+  second SSH connection, which cannot ask for one.
+- **In WSL**, only `ssh` in a terminal starts it, not git, scp, rsync or Ansible. With
+  Windows' own `ssh`, every connection to that server does.
+- **Other display than `:100`**: add its number at the end of the `LocalCommand` line.
+- **Nothing opens?** See `%LOCALAPPDATA%\Xpra\Xpra.log` and `%LOCALAPPDATA%\xpra-attach`.
+
+## Display in tmux and over remote desktop
+
+`xpra.sh` only changes `DISPLAY` in SSH sessions. At the machine itself or over
+remote desktop (xrdp), GUI apps open on that desktop as usual.
+
+A tmux session can be used from both. Its shells follow the client that attached
+last, from the next command on, even in panes that were already open. Programs that
+are already running stay where they are. A `DISPLAY` you set by hand stays until
+another kind of client attaches.
 
 ## Why these settings
 
