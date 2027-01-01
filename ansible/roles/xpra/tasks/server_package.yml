@@ -1,0 +1,52 @@
+---
+# Installs the packages from xpra.org.
+
+- name: Install xpra.org apt signing key
+  ansible.builtin.get_url:
+    url: https://xpra.org/xpra.asc
+    dest: /usr/share/keyrings/xpra.asc
+    mode: "0644"
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Add xpra.org apt repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/xpra.sources
+    content: |
+      # Managed by Ansible (xpra role) — mirrors Xpra-org/xpra packaging/repos/<suite>/xpra.sources
+      Types: deb
+      URIs: https://xpra.org{{ '' if xpra_channel == 'stable' else '/' + xpra_channel }}
+      Suites: {{ ansible_facts['distribution_release'] }}
+      Components: main
+      Signed-By: /usr/share/keyrings/xpra.asc
+    mode: "0644"
+    owner: root
+    group: root
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+- name: Install xpra (Debian/Ubuntu)
+  ansible.builtin.apt:
+    name:
+      - xpra
+      - xpra-x11
+      - xpra-codecs-extras
+    state: present
+    # Always, because the repository above may be new.
+    update_cache: true
+  become: true
+  when: ansible_facts['os_family'] == 'Debian'
+
+# After switching back from xpra_build_from_source, the link would hide the
+# packaged xpra.
+- name: Look for a link to an xpra build
+  ansible.builtin.stat:
+    path: /usr/local/bin/xpra
+  register: xpra_source_link
+
+- name: Remove the link to the xpra build
+  ansible.builtin.file:
+    path: /usr/local/bin/xpra
+    state: absent
+  become: true
+  when: xpra_source_link.stat.lnk_source | default('') is match('/opt/xpra-')

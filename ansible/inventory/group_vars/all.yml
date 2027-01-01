@@ -66,7 +66,8 @@ profile: headless
 # xrdp — install xrdp for Windows Remote Desktop access (port 3389)
 #
 # xpra — remote GUI apps over SSH (see docs/provisioning/xpra-remote-gui.md)
-#   Debian/Ubuntu: xpra.org packages + persistent session on :100 (systemd user unit)
+#   Debian/Ubuntu: xpra.org packages + persistent session on :100 (systemd user unit);
+#     xpra_build_from_source: true builds from source where xpra.org is blocked
 #   macOS: Xpra.app + low-latency client config + `ssh` auto-attach wrapper
 
 features:

@@ -81,7 +81,8 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
 - `features.{editor,fpga,xrdp,xpra}` are conservative-by-default; enable per host
   (`localhost` auto-enables `xpra` on WSL2 only; opt-in on macOS). `xpra` is server-side on
   Debian/Ubuntu only, client-side on macOS; it never restarts a running session (that kills
-  GUI apps). See `docs/provisioning/xpra-remote-gui.md`.
+  GUI apps). `xpra_build_from_source: true` builds it from PyPI with uv where xpra.org is blocked.
+  See `docs/provisioning/xpra-remote-gui.md`.
   Any `features.fpga.*` sub-flag pulls shared USB/JTAG libs + groups. `features.fpga`
   must be a dict (`vivado`/`quartus`/`oss`), not a scalar — the `when` in `site.yml`
   relies on attribute access.

@@ -14,7 +14,7 @@ No extra ports are opened. Xpra tunnels through the existing sshd from the `ssh`
 
 | Where | What | Managed by |
 | --- | --- | --- |
-| WSL2 / Linux | xpra 6.x from xpra.org (distro packages are too old) | `xpra` role |
+| WSL2 / Linux | xpra from xpra.org, or [built from source](#networks-that-block-xpraorg) (distro packages are too old) | `xpra` role |
 | WSL2 / Linux | `~/.config/systemd/user/xpra-100.service` + linger (session starts at boot, survives detach) | `xpra` role |
 | WSL2 / Linux | `~/.local/bin/xpra-wm-server`: honours ICCCM synthetic UnmapNotify, which fixes Quartus' "Node Finder" black box | `xpra` role |
 | WSL2 / Linux | `~/.config/shell/xpra.sh`: in SSH sessions, `DISPLAY=:100` so GUI apps appear in Xpra | `xpra` role |
@@ -68,6 +68,44 @@ install Xpra.app by hand first, then set `features.xpra: true`.
    in your private inventory (`host_vars/localhost.yml` there), not in this
    repo. Add `hostname`/`port`/`user` there to let Ansible write that Host
    block. Then `ssh my-dev-pc-wsl` and launch e.g. `quartus &`.
+
+## Networks that block xpra.org
+
+By default the role installs Xpra's packages from xpra.org. Where that site is
+blocked, the role can build Xpra from source instead. Set this in the host's
+`host_vars`:
+
+```yaml
+xpra_build_from_source: true
+```
+
+- **Needs** only the distribution's package mirror, PyPI and `uv`, which the
+  `dev-tools` role installs. If your company has its own PyPI mirror, put it into
+  `~/.config/uv/uv.toml` of the host's `dev_user` before you run the playbook
+  (`uv` does not read `pip.conf`):
+
+  ```toml
+  [[index]]
+  url = "https://pypi.example.com/simple"
+  default = true
+  ```
+
+- **Takes** about 3 minutes on a 2-core machine, 210-250 MB of downloads and about
+  1 GB of disk. The build packages have to stay installed, because they bring the
+  libraries Xpra uses. Later runs build again only for a new version, or when a
+  system upgrade broke the build.
+- **Installs** to `/opt/xpra-<version>`, with a link in `/usr/local/bin`. The
+  session, its settings and the clients work as with the packages. Audio,
+  printing and webcam support are not built in. A session that is already
+  running keeps its old Xpra until you restart it.
+- **Updates** don't come through apt. Change `xpra_source_version` and
+  `xpra_source_sha256` together (see `ansible/roles/xpra/defaults/main.yml`),
+  run the playbook and restart the session. Old versions stay in `/opt` until
+  you delete them.
+- **Tested** on Debian 13, Ubuntu 24.04 and 26.04 (x86-64).
+
+This covers the server only. The client (Xpra.app, or Xpra on Windows) still has
+to come from xpra.org.
 
 ## Why these settings
 
