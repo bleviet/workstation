@@ -5,8 +5,12 @@ After=default.target
 
 [Service]
 Type=simple
-ExecStart={{ (dev_user_home + '/.local/bin/xpra-wm-server') if xpra_wm_unmap_patch | bool else '/usr/bin/xpra' }} start :{{ xpra_display }} {{ xpra_server_args | join(' ') }}
-ExecStop=/usr/bin/xpra stop :{{ xpra_display }}
+Environment=XPRA_BATCH_MAX_DELAY={{ xpra_server_batch_max_delay }}
+Environment=XPRA_DEFAULT_CONTENT_TYPE={{ xpra_server_default_content_type }}
+# xhost: programs in containers have no cookie for the display. It lets in those
+# that run as this user or as root.
+ExecStart={{ (dev_user_home + '/.local/bin/xpra-wm-server') if xpra_wm_unmap_patch | bool else xpra_bin }} start :{{ xpra_display }} {{ xpra_server_args | join(' ') }} "--start=xhost +si:localuser:{{ dev_user }} +si:localuser:root"
+ExecStop={{ xpra_bin }} stop :{{ xpra_display }}
 Restart=on-failure
 RestartSec=2
 

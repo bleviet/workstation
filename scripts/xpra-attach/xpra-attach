@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# xpra-attach: shows the GUI apps of a server on this Windows PC, called by ssh in
+# WSL after login (LocalCommand). Installed by scripts/setup-xpra-attach.ps1.
+# See docs/provisioning/xpra-remote-gui.md.
+
+# Only when ssh runs in a terminal, not for git, scp, rsync or Ansible.
+[ -t 0 ] && [ -n "${WSL_DISTRO_NAME:-}" ] || exit 0
+
+cd "$(dirname "$0")" || exit 0
+setsid -f powershell.exe -NoProfile -ExecutionPolicy Bypass -File xpra-attach.ps1 "$@" \
+  -Wsl "$WSL_DISTRO_NAME" -Agent "${SSH_AUTH_SOCK:-}" < /dev/null > /dev/null 2>&1

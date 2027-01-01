@@ -2,12 +2,27 @@
 # ── Xpra remote GUI (features.xpra) ──────────────────────────────────────────
 # Debian/Ubuntu hosts get the *server* side: a persistent headless X11 session on
 # :{{ xpra_display }} that SSH clients attach to (`xpra attach ssh://host/100`).
-# macOS hosts get the *client* side: Xpra.app, a tuned xpra.conf and an `ssh`
-# wrapper that auto-attaches when you `ssh <alias>` into a configured server.
+# macOS hosts get the *client* side: Xpra.app, a tuned xpra.conf and xpra-attach,
+# which ssh and VS Code run after each login to a configured server.
 
 # Upstream repo channel: stable | beta. Distro packages (e.g. Ubuntu 22.04's
 # xpra 3.1) are too old and incompatible with current macOS clients.
 xpra_channel: stable
+
+# Build xpra from source instead, for networks that block xpra.org. Needs only
+# the distribution's mirror, PyPI (or the mirror in dev_user's uv.toml) and uv
+# (dev-tools role). Takes a few minutes, and apt does not update it.
+# On macOS this builds /Applications/Xpra.app, with libraries from Homebrew.
+xpra_build_from_source: false
+
+# To update: take the version and the sha256 of its .tar.gz from
+# https://pypi.org/project/xpra/#files and use both in
+# scripts/build-xpra-windows.sh too.
+xpra_source_version: "7.0.3"
+xpra_source_sha256: d62e75b3ede6c0a014f52bf8b7f0cbc6b98b910c634773780d240f25be9f2e74
+xpra_source_build_tools:
+  - cython==3.3.2
+  - setuptools==84.2.1
 
 # X11 display number of the persistent session (systemd user unit xpra-<N>).
 xpra_display: 100
@@ -15,10 +30,13 @@ xpra_display: 100
 # Server-side subsystems that are disabled to cut attach time and avoid
 # GStreamer/CUPS hangs. --audio=no is required; --speaker/--microphone=off
 # still initialise audio capture.
+# --resize-display=yes: by default, the session never gets larger than the local
+# desktop was when it started (on WSL: the Windows desktop).
 xpra_server_args:
   - --daemon=no
   - --exit-with-children=no
   - --start-via-proxy=no
+  - --resize-display=yes
   - --audio=no
   - --pulseaudio=no
   - --printing=no
@@ -26,19 +44,30 @@ xpra_server_args:
   - --mdns=no
   - --notifications=no
 
+# Longest time in ms that the server collects screen changes before it sends
+# them (xpra's default is 500). Lower means smoother scrolling.
+xpra_server_batch_max_delay: 20
+
+# Content type of programs that xpra has no rule for (Quartus, Vivado, ...).
+# `text` gets lossless images instead of a video encoder. Set it to '' on a host
+# where such programs show video.
+xpra_server_default_content_type: text
+
 # Install the `xpra-wm-server` wrapper, which makes xpra's window manager honour
 # ICCCM synthetic UnmapNotify (fixes Quartus' withdrawn "Node Finder" transient
-# staying as a black box). Set false to run plain /usr/bin/xpra.
+# staying as a black box). Set false to run plain xpra.
 xpra_wm_unmap_patch: true
 
 # Export DISPLAY=:<xpra_display> in SSH sessions (and start the unit if needed)
 # so GUI apps launched from an SSH shell appear in the attached Xpra client.
+# Desktop sessions (also xrdp) keep their own display, in tmux too.
 xpra_ssh_session_display: true
 
 # ── Client (macOS) ───────────────────────────────────────────────────────────
-# Servers the `ssh` wrapper auto-attaches to. `alias` must resolve via
-# ~/.ssh/config. Add hostname (+ optional port/user) to have Ansible write the
-# Host block for you.
+# Servers whose Xpra session opens when you `ssh <alias>` or connect VS Code to it.
+# The role adds them to ~/.ssh/config. Leave out hostname, port and user if `alias`
+# is in there already. If keepassxc_ssh_config manages that file, add the two lines
+# from docs/provisioning/xpra-remote-gui.md to it instead.
 #   xpra_client_hosts:
 #     - alias: my-dev-pc-wsl
 #       hostname: 192.168.1.40
@@ -48,10 +77,15 @@ xpra_ssh_session_display: true
 # Real hosts go in your private inventory (host_vars/localhost.yml there).
 xpra_client_hosts: []
 
-# Low-latency LAN tuning used by the client config and the auto-attach wrapper.
+# Low-latency LAN tuning used by the client config and xpra-attach.
 xpra_client_min_speed: 80
 xpra_client_min_quality: 50
 xpra_client_auto_refresh_delay: 0.25
 # Native OpenSSH instead of Paramiko (stalls / hangs on exit); no SSH
-# compression because Xpra already compresses frames.
-xpra_client_ssh_command: ssh -o ControlMaster=no -o ConnectTimeout=20 -o Compression=no
+# compression because Xpra already compresses frames. PermitLocalCommand=no, because
+# this login would otherwise run xpra-attach again. ServerAliveInterval=10 notices a
+# lost connection after 40 s, and Xpra then connects again. Its own check takes 60 s
+# and ends the client instead.
+xpra_client_ssh_command: >-
+  ssh -o ControlMaster=no -o PermitLocalCommand=no -o ConnectTimeout=20
+  -o ServerAliveInterval=10 -o Compression=no

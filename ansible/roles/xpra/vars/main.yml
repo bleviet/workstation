@@ -1,0 +1,160 @@
+---
+# ── Build from source (xpra_build_from_source) ───────────────────────────────
+xpra_source_dir: /opt/xpra-{{ xpra_source_version }}
+xpra_bin: "{{ xpra_source_dir ~ '/bin/xpra' if xpra_build_from_source | bool else '/usr/bin/xpra' }}"
+
+# The -dev packages bring the libraries that the finished build uses, so they
+# have to stay installed.
+xpra_source_packages:
+  # Build
+  - gcc
+  - g++
+  - pkgconf
+  - python3-dev
+  - python-gi-dev
+  - python3-cairo-dev
+  - libgtk-3-dev
+  - libx11-dev
+  - libxcomposite-dev
+  - libxdamage-dev
+  - libxkbfile-dev
+  - libxpresent-dev
+  - libxrandr-dev
+  - libxres-dev
+  - libxtst-dev
+  - liblz4-dev
+  - libseccomp-dev
+  - libxxhash-dev
+  - libopenh264-dev
+  - libturbojpeg0-dev
+  - libvpx-dev
+  - libwebp-dev
+  - libx264-dev
+  - libyuv-dev
+  # Runtime
+  - dbus-x11
+  - gir1.2-gtk-3.0
+  - gir1.2-rsvg-2.0
+  - python3-cairo
+  - python3-dbus
+  - python3-gi
+  - python3-gi-cairo
+  - python3-pil
+  - python3-xdg
+  - x11-xkb-utils
+  - x11-xserver-utils
+  - xauth
+  - xvfb
+
+# Only what GUI programs over SSH need: no audio, printing or webcam.
+# The start menu does not load without seccomp.
+xpra_source_flags:
+  - --minimal
+  - --with-modules
+  - --with-data
+  - --with-scripts
+  - --with-server
+  - --with-client
+  - --with-gtk3
+  - --with-cairo
+  - --with-x11
+  - --with-gtk_x11
+  - --with-xinput
+  - --with-keyboard
+  - --with-clipboard
+  - --with-dbus
+  - --with-ssh
+  - --with-http
+  - --with-websockets
+  - --with-mmap
+  - --with-rencodeplus
+  - --with-lz4
+  - --with-csc_libyuv
+  - --with-enc_x264
+  - --with-openh264
+  - --with-vpx
+  - --with-webp
+  - --with-jpeg_encoder
+  - --with-jpeg_decoder
+  - --with-argb
+  - --with-pillow
+  - --with-seccomp
+  - --with-landlock
+  - --without-Xdummy
+  - --without-nvidia
+  - --without-wayland_client
+  - --without-wayland_server
+
+# Fails unless this version is completely installed and all its compiled
+# modules load.
+xpra_source_check: |
+  import importlib, pathlib, sys, xpra
+  root = pathlib.Path(xpra.__file__).parent
+  assert xpra.__version__ == "{{ xpra_source_version }}" and root.is_relative_to("{{ xpra_source_dir }}"), root
+  assert sys.prefix == sys.base_prefix, sys.prefix
+  for lib in root.rglob("*.so"):
+      importlib.import_module(".".join(["xpra", *lib.relative_to(root).parent.parts, lib.name.split(".")[0]]))
+
+# ── Build from source on macOS ───────────────────────────────────────────────
+xpra_mac_app: /Applications/Xpra.app
+xpra_mac_brew_prefix: "{{ '/opt/homebrew' if ansible_facts['architecture'] == 'arm64' else '/usr/local' }}"
+
+# The finished app uses these libraries, so they have to stay installed.
+xpra_mac_packages:
+  - pkgconf
+  - cairo
+  - glib
+  - gtk+3
+  - gtk-mac-integration
+  - jpeg-turbo
+  - libvpx
+  - lz4
+  - openh264
+  - webp
+  - xxhash
+
+xpra_mac_python: "3.14"
+xpra_mac_python_packages:
+  - certifi
+  - pillow==13.0.0
+  - pycairo==1.29.2
+  - PyGObject==3.58.2
+  - pyobjc-core==13.1
+  - pyobjc-framework-Cocoa==13.1
+  - pyobjc-framework-Quartz==13.1
+
+# Without vt (Apple's video decoder): it needs libyuv, which Homebrew lacks.
+xpra_mac_flags:
+  - --minimal
+  - --with-modules
+  - --with-data
+  - --with-scripts
+  - --with-client
+  - --with-gtk3
+  - --with-cairo
+  - --with-keyboard
+  - --with-clipboard
+  - --with-ssh
+  - --with-http
+  - --with-websockets
+  - --with-rencodeplus
+  - --with-lz4
+  - --with-csc_cython
+  - --with-openh264
+  - --with-vpx
+  - --with-webp
+  - --with-jpeg_encoder
+  - --with-jpeg_decoder
+  - --with-argb
+  - --with-pillow
+  - --without-vt
+
+xpra_mac_check: |
+  import importlib, os, pathlib, xpra
+  app = pathlib.Path("{{ xpra_mac_app }}/Contents")
+  os.environ["GI_TYPELIB_PATH"] = str(app / "Resources/lib/girepository-1.0")
+  root = pathlib.Path(xpra.__file__).parent
+  assert xpra.__version__ == "{{ xpra_source_version }}" and root.is_relative_to(app), root
+  assert (app / "MacOS/Xpra").exists()
+  for lib in root.rglob("*.so"):
+      importlib.import_module(".".join(["xpra", *lib.relative_to(root).parent.parts, lib.name.split(".")[0]]))

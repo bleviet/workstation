@@ -1,43 +1,16 @@
 ---
-# Xpra server: upstream packages + persistent headless session on :xpra_display,
-# reached by clients over the existing sshd (ssh role). No extra ports are opened.
+# Xpra server: upstream packages (or a build from source) + persistent headless
+# session on :xpra_display, reached by clients over the existing sshd (ssh role).
+# No extra ports are opened.
 
 # ── Packages ────────────────────────────────────────────────────────────────
-- name: Install xpra.org apt signing key
-  ansible.builtin.get_url:
-    url: https://xpra.org/xpra.asc
-    dest: /usr/share/keyrings/xpra.asc
-    mode: "0644"
-  become: true
-  when: ansible_facts['os_family'] == 'Debian'
+- name: Install xpra from xpra.org
+  ansible.builtin.include_tasks: server_package.yml
+  when: not xpra_build_from_source | bool
 
-- name: Add xpra.org apt repository
-  ansible.builtin.copy:
-    dest: /etc/apt/sources.list.d/xpra.sources
-    content: |
-      # Managed by Ansible (xpra role) — mirrors Xpra-org/xpra packaging/repos/<suite>/xpra.sources
-      Types: deb
-      URIs: https://xpra.org{{ '' if xpra_channel == 'stable' else '/' + xpra_channel }}
-      Suites: {{ ansible_facts['distribution_release'] }}
-      Components: main
-      Signed-By: /usr/share/keyrings/xpra.asc
-    mode: "0644"
-    owner: root
-    group: root
-  become: true
-  when: ansible_facts['os_family'] == 'Debian'
-
-- name: Install xpra (Debian/Ubuntu)
-  ansible.builtin.apt:
-    name:
-      - xpra
-      - xpra-x11
-      - xpra-codecs-extras
-    state: present
-    update_cache: true
-    cache_valid_time: 3600
-  become: true
-  when: ansible_facts['os_family'] == 'Debian'
+- name: Install xpra from source
+  ansible.builtin.include_tasks: server_source.yml
+  when: xpra_build_from_source | bool
 
 # ── Per-user session ────────────────────────────────────────────────────────
 - name: Look up dev_user uid
@@ -45,9 +18,9 @@
     database: passwd
     key: "{{ dev_user }}"
 
-- name: Read the interpreter /usr/bin/xpra runs under
+- name: Read the interpreter {{ xpra_bin }} runs under
   ansible.builtin.slurp:
-    src: /usr/bin/xpra
+    src: "{{ xpra_bin }}"
   register: xpra_launcher
   when: xpra_wm_unmap_patch | bool
 
@@ -128,10 +101,41 @@
     - ansible_facts['service_mgr'] == 'systemd'
     - not xpra_in_container | bool
 
+# The session still works without this, but programs in containers find a display
+# only by its socket in /tmp/.X11-unix.
+- name: Look for WSL's display folder
+  ansible.builtin.stat:
+    path: /mnt/wslg/.X11-unix
+  register: xpra_wslg
+
+- name: Install the unit that makes /tmp/.X11-unix writable (WSL)
+  ansible.builtin.copy:
+    src: xpra-x11-unix.service
+    dest: /etc/systemd/system/xpra-x11-unix.service
+    mode: "0644"
+    owner: root
+    group: root
+  become: true
+  when: xpra_wslg.stat.exists
+
+- name: Make /tmp/.X11-unix writable, now and at each start (WSL)
+  ansible.builtin.systemd_service:
+    name: xpra-x11-unix.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  when:
+    - xpra_wslg.stat.exists
+    - ansible_facts['service_mgr'] == 'systemd'
+    - not xpra_in_container | bool
+
 - name: Wait for the dev_user systemd manager
   ansible.builtin.wait_for:
     path: /run/user/{{ xpra_uid }}/bus
     timeout: 30
+  become: "{{ dev_user != ansible_facts['user_id'] }}"
+  become_user: "{{ dev_user }}"
   when:
     - ansible_facts['service_mgr'] == 'systemd'
     - not xpra_in_container | bool

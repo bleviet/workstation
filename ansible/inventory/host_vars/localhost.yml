@@ -27,8 +27,8 @@ features:
   xrdp: false
   # KeePassXC, with the SSH agent at ~/.ssh/agent.sock
   keepassxc: true
-  # Xpra: server on a WSL2 dev PC (not in containers). Off on macOS: the client
-  # needs a hand-installed Xpra.app; opt in with `xpra: true` in your private inventory.
+  # Xpra: server on a WSL2 dev PC (not in containers). Off on macOS: opt in with
+  # `xpra: true` and `xpra_build_from_source: true` in your private inventory.
   xpra: >-
     {{
       ansible_facts['kernel'] | lower is search('microsoft') and
@@ -39,6 +39,6 @@ features:
 # applies this only on WSL2 kernels outside containers). Needed by Xpra clients.
 wsl2_ssh_enabled: true
 
-# Xpra client (macOS): the servers `ssh <alias>` auto-attaches to are real
-# machines, so set xpra_client_hosts in your private inventory's
+# Xpra client (macOS): the servers that `ssh <alias>` and VS Code open Xpra for are
+# real machines, so set xpra_client_hosts in your private inventory's
 # host_vars/localhost.yml (example in roles/xpra/defaults/main.yml).

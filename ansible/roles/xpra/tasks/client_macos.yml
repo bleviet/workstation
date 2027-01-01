@@ -1,20 +1,25 @@
 ---
-# Xpra client on macOS: Xpra.app + low-latency client config + `ssh` wrapper
-# that auto-attaches to the server session when you `ssh <alias>`.
+# Xpra client on macOS: Xpra.app + low-latency client config + xpra-attach, which
+# ssh runs after each login to a server with an Xpra session.
 
 # Homebrew disabled the xpra cask on 2026-09-01 (fails the Gatekeeper check),
-# so Xpra.app is installed by hand from https://xpra.org/ and only checked here.
+# so Xpra.app is either built from source or installed by hand.
+- name: Build Xpra.app from source
+  ansible.builtin.include_tasks: client_macos_source.yml
+  when: xpra_build_from_source | bool
+
 - name: Check for Xpra.app
   ansible.builtin.stat:
-    path: /Applications/Xpra.app
+    path: "{{ xpra_mac_app }}"
   register: xpra_app
 
 - name: Require Xpra.app
   ansible.builtin.assert:
     that: xpra_app.stat.exists
     fail_msg: >-
-      Xpra.app is missing. Homebrew's xpra cask is disabled; download the
-      macOS build from https://xpra.org/ into /Applications, then re-run.
+      Xpra.app is missing. Homebrew's xpra cask is disabled. Set
+      xpra_build_from_source: true to build it, or download the macOS build
+      from https://xpra.org/ into /Applications, then re-run.
     quiet: true
 
 - name: Ensure Xpra client config directory exists
@@ -31,7 +36,7 @@
   ansible.builtin.replace:
     path: "{{ dev_user_home }}/Library/Application Support/Xpra/xpra.conf"
     before: "# BEGIN ANSIBLE MANAGED BLOCK \\(xpra role\\)"
-    regexp: '^(\s*(?:ssh|min-speed|audio|printing|webcam|mdns|notifications)\s*=.*)$'
+    regexp: '^(\s*(?:ssh|min-speed|splash|audio|printing|webcam|mdns|notifications)\s*=.*)$'
     replace: '# \1   (set in the Ansible block below)'
   failed_when: false   # file may not exist yet; blockinfile creates it
 
@@ -46,6 +51,9 @@
       # Xpra already compresses frames.
       ssh = {{ xpra_client_ssh_command }}
       min-speed = {{ xpra_client_min_speed }}
+      # The start window makes macOS leave a full-screen terminal, and then xpra
+      # 7.0.3 fails to connect.
+      splash = no
       # Subsystems that slow attach or hang shutdown (GStreamer, CUPS polling).
       audio = no
       printing = no
@@ -53,16 +61,20 @@
       mdns = no
       notifications = no
 
-- name: Add SSH host aliases for Xpra servers
+- name: Add Xpra servers to the ssh config
   ansible.builtin.blockinfile:
     path: "{{ dev_user_home }}/.ssh/config"
     create: true
     mode: "0600"
     marker: "# {mark} ANSIBLE MANAGED BLOCK (xpra role)"
     block: |
-      {% for h in xpra_client_hosts if h.hostname is defined %}
+      {% for h in xpra_client_hosts %}
       Host {{ h.alias }}
+        PermitLocalCommand yes
+        LocalCommand xpra-attach %r@%n:%p %h{{ ' ' ~ h.display if h.display is defined else '' }}
+      {% if h.hostname is defined %}
         HostName {{ h.hostname }}
+      {% endif %}
       {% if h.port is defined %}
         Port {{ h.port }}
       {% endif %}
@@ -71,18 +83,32 @@
       {% endif %}
         ServerAliveInterval 30
       {% endfor %}
-  when: xpra_client_hosts | selectattr('hostname', 'defined') | list | length > 0
+  when: xpra_client_hosts | length > 0
 
-- name: Ensure ~/.config/shell exists
+- name: Ensure ~/.local/bin exists
   ansible.builtin.file:
-    path: "{{ dev_user_home }}/.config/shell"
+    path: "{{ dev_user_home }}/.local/bin"
     state: directory
     mode: "0755"
 
-- name: Install ssh auto-attach wrapper
+- name: Install xpra-attach
   ansible.builtin.template:
-    src: xpra_ssh.sh.j2
-    dest: "{{ dev_user_home }}/.config/shell/xpra_ssh.sh"
-    mode: "0644"
-    backup: true  # keep a hand-written wrapper recoverable on first run
-  when: xpra_client_hosts | length > 0
+    src: xpra-attach.j2
+    dest: "{{ dev_user_home }}/.local/bin/xpra-attach"
+    mode: "0755"
+
+# It would start a second client next to xpra-attach.
+- name: Look for the ssh function of earlier versions
+  ansible.builtin.find:
+    paths: "{{ dev_user_home }}/.config/shell"
+    patterns: xpra_ssh.sh
+    contains: '# Managed by Ansible \(xpra role\)'
+  register: xpra_old_function
+
+- name: Remove the ssh function of earlier versions
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ xpra_old_function.files }}"
+  loop_control:
+    label: "{{ item.path }}"

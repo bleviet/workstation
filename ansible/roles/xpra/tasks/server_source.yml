@@ -1,0 +1,111 @@
+---
+# Builds xpra from its source package on PyPI, for networks that block xpra.org.
+# uv comes from the dev-tools role.
+
+# With xpra.org blocked, this repository would make every `apt update` fail.
+- name: Remove the xpra.org apt repository
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/xpra.sources
+    state: absent
+  become: true
+
+- name: Install the packages for building and running xpra
+  ansible.builtin.apt:
+    name: "{{ xpra_source_packages }}"
+    state: present
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+# Also fails when a system upgrade replaced Python or a library, so that leads
+# to a new build.
+- name: Check for a working build of xpra {{ xpra_source_version }}
+  ansible.builtin.command:
+    argv:
+      - "{{ xpra_source_dir }}/bin/python3"
+      - -c
+      - "{{ xpra_source_check }}"
+  register: xpra_source_build
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Build and install xpra {{ xpra_source_version }}
+  when: xpra_source_build.rc != 0
+  block:
+    - name: Create an empty folder for xpra
+      ansible.builtin.file:
+        path: "{{ xpra_source_dir }}"
+        state: "{{ item }}"
+        owner: "{{ dev_user }}"
+        mode: "0755"
+      loop: [absent, directory]
+      become: true
+
+    # As dev_user, so that the PyPI mirror in this user's uv.toml is used. The
+    # short PATH keeps out compilers from conda or Homebrew. The cache is not in
+    # /tmp, because hardened systems don't let programs run there.
+    #
+    # The .pth file: xpra looks for the system's keyboard rules, menus and icons
+    # below sys.prefix. In a venv that is the venv itself, which has none of them.
+    - name: Build xpra (takes a few minutes)
+      ansible.builtin.shell: |
+        set -e
+        umask 022
+        cd "{{ xpra_source_dir }}"
+        mkdir build
+        trap 'rm -rf "{{ xpra_source_dir }}/build"' EXIT
+        printf '%s\n' {{ xpra_source_build_tools | join(' ') }} > build/tools.txt
+        echo "xpra=={{ xpra_source_version }} --hash=sha256:{{ xpra_source_sha256 }}" > build/xpra.txt
+        printf '[build_ext]\nparallel = %s\n' "$(nproc)" > build/parallel.cfg
+        export DIST_EXTRA_CONFIG="$PWD/build/parallel.cfg"
+        export XPRA_EXTRA_BUILD_ARGS="{{ xpra_source_flags | join(' ') }}"
+        export PATH=/usr/bin:/bin UV_CACHE_DIR="$PWD/build/cache" UV_SYSTEM_CERTS=1
+        uv="{{ dev_user_home }}/.local/bin/uv"
+        "$uv" venv --allow-existing --system-site-packages --python /usr/bin/python3 .
+        "$uv" pip install --python bin/python3 --no-deps --no-binary xpra --build-constraints build/tools.txt --compile-bytecode -r build/xpra.txt
+        cd lib/python3.*/site-packages
+        echo 'import sys; sys.prefix = sys.base_prefix' > xpra-prefix.pth
+      changed_when: true
+      become: "{{ dev_user != ansible_facts['user_id'] }}"
+      become_user: "{{ dev_user }}"
+
+    - name: Check the new build of xpra
+      ansible.builtin.command:
+        argv:
+          - "{{ xpra_source_dir }}/bin/python3"
+          - -c
+          - "{{ xpra_source_check }}"
+      changed_when: false
+
+- name: Give the xpra build to root
+  ansible.builtin.file:
+    path: "{{ xpra_source_dir }}"
+    state: directory
+    owner: root
+    group: root
+    recurse: true
+    follow: false
+  become: true
+
+- name: Configure the xpra build
+  ansible.builtin.copy:
+    dest: "{{ xpra_source_dir }}/etc/xpra/conf.d/90_ansible.conf"
+    content: |
+      # Managed by Ansible (xpra role)
+      # Not part of this build, only causes error messages
+      html = no
+      ssh-upgrade = no
+      # With these filters, commands sometimes abort on exit ("libgcc_s.so.1
+      # must be installed for pthread_exit to work")
+      seccomp = no
+    mode: "0644"
+  become: true
+
+- name: Link the xpra build into the PATH
+  ansible.builtin.file:
+    src: "{{ xpra_bin }}"
+    dest: /usr/local/bin/xpra
+    state: link
+  become: true

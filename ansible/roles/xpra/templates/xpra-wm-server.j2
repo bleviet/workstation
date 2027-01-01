@@ -10,6 +10,11 @@ be applied, the server still starts unpatched and logs a warning.
 
 import builtins
 import sys
+{% if xpra_build_from_source | bool %}
+
+# xpra looks for its settings relative to this path.
+sys.argv[0] = "{{ xpra_bin }}"
+{% endif %}
 from xpra.platform import init, set_default_name
 
 set_default_name("Xpra")
@@ -63,4 +68,4 @@ builtins.__import__ = _patched_import
 
 from xpra.scripts.main import main
 
-sys.exit(main("/usr/bin/xpra", sys.argv))
+sys.exit(main("{{ xpra_bin }}", sys.argv))

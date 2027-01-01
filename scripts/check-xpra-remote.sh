@@ -68,6 +68,11 @@ if xpra list 2>/dev/null | grep -q "LIVE session at :${DISPLAY_NUM}"; then
 else
   fail "no LIVE xpra session on :$DISPLAY_NUM"
 fi
+if [ -S "/tmp/.X11-unix/X$DISPLAY_NUM" ]; then
+  ok "containers find the display (/tmp/.X11-unix/X$DISPLAY_NUM)"
+else
+  warn "no /tmp/.X11-unix/X$DISPLAY_NUM — GUI apps in containers will not open"
+fi
 if [ -f "$HOME/.config/shell/xpra.sh" ]; then
   ok "SSH sessions export DISPLAY=:$DISPLAY_NUM (~/.config/shell/xpra.sh)"
 else
