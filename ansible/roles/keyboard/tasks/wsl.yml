@@ -1,14 +1,13 @@
 ---
 # Windows owns the keyboard of a WSL machine. The mapping is in HKLM and needs
 # an administrator (UAC prompt), so this only checks it and shows the command.
+# Without its error text: that is in the language and code page of Windows, and
+# Ansible fails on output that is not UTF-8 (German Windows, no mapping yet).
 - name: Read the Windows key mapping
-  ansible.builtin.command:
-    argv:
-      - /mnt/c/Windows/System32/reg.exe
-      - query
-      - HKLM\SYSTEM\CurrentControlSet\Control\Keyboard Layout
-      - /v
-      - Scancode Map
+  ansible.builtin.shell: >-
+    /mnt/c/Windows/System32/reg.exe query
+    'HKLM\SYSTEM\CurrentControlSet\Control\Keyboard Layout'
+    /v 'Scancode Map' 2>/dev/null
   register: keyboard_scancode_map
   changed_when: false
   failed_when: false
