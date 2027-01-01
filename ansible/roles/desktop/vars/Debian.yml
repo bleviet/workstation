@@ -5,5 +5,9 @@ desktop_base_packages:
   - dbus-x11
   - fonts-noto
   - fonts-noto-color-emoji
+  - fonts-inter # the desktop font: dotfiles/dot_config/fontconfig/fonts.conf
+  # For the default fonts of GNOME programs: the settings and glib-compile-schemas.
+  - gsettings-desktop-schemas
+  - libglib2.0-bin
   # Password manager and SSH agent (keys live only in KeePassXC).
   - keepassxc

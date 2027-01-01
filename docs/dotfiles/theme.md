@@ -29,9 +29,29 @@ systems, which are white or dark gray with a blue accent.
   `projekt0n/github-nvim-theme` loses its colors since Neovim 0.12.2.
 - **VS Code** follows the system itself. It reads the dotfile on Linux only; on
   macOS and Windows install the extension `GitHub.github-vscode-theme` and copy the
-  first three settings from `dotfiles/dot_config/Code/User/settings.json`.
+  settings from `dotfiles/dot_config/Code/User/settings.json`.
 - **Linux desktops**: the `gnome` role makes blue the default accent color on
   Ubuntu, which is orange otherwise. The `xfce` role installs the dark style.
+
+## Fonts
+
+| Where | Font | Set in |
+|---|---|---|
+| Ghostty | JetBrains Mono | built into Ghostty |
+| Windows Terminal | JetBrainsMono Nerd Font | `setup-windows-terminal.ps1`, which also installs it |
+| VS Code | JetBrainsMono Nerd Font | `dotfiles/dot_config/Code/User/settings.json` |
+| Linux desktops: code | JetBrainsMono Nerd Font | `~/.config/fontconfig/fonts.conf` |
+| Linux desktops: menus, windows | Inter, close to the font of macOS | `~/.config/fontconfig/fonts.conf` |
+
+JetBrainsMono Nerd Font is JetBrains Mono with the icons that yazi, lazygit and the
+prompt use. Write the full name in settings: a font called `JetBrains Mono` is not
+installed, and programs then use another one without a message.
+
+On Linux, `fonts.conf` says which fonts "Sans" and "Monospace" are. XFCE asks for these
+names, and the `desktop` role makes them the default of GNOME programs too.
+
+macOS and Windows keep their own font for menus and windows. macOS has no setting for
+it, and the registry trick for Windows does not reach the Start menu or the Settings.
 
 ## Good to know
 

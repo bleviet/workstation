@@ -30,6 +30,31 @@
     state: present
   become: true
 
+# GNOME programs such as the text editors, also used in XFCE, get Ubuntu's fonts otherwise.
+# ~/.config/fontconfig/fonts.conf says what Sans and Monospace are. This changes only the
+# default: a font chosen in the settings stays.
+- name: Make Sans and Monospace the default fonts of GNOME programs
+  ansible.builtin.copy:
+    content: |
+      [org.gnome.desktop.interface]
+      font-name='Sans 11'
+      monospace-font-name='Monospace 11'
+
+      [org.gnome.desktop.interface:ubuntu]
+      font-name='Sans 11'
+      monospace-font-name='Monospace 11'
+    dest: /usr/share/glib-2.0/schemas/90_workstation-fonts.gschema.override
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  register: desktop_fonts
+
+- name: Compile the font settings
+  ansible.builtin.command: glib-compile-schemas /usr/share/glib-2.0/schemas
+  become: true
+  when: desktop_fonts is changed
+
 - name: Install Ghostty
   ansible.builtin.include_tasks: ghostty.yml
   vars:

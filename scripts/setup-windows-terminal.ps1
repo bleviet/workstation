@@ -1,20 +1,24 @@
 <#
 .SYNOPSIS
-    Makes Windows Terminal follow the Windows light/dark switch, with the colors of this repo.
+    Gives Windows Terminal the font and colors of this repo. The colors follow the Windows
+    light/dark switch.
 
 .DESCRIPTION
-    Adds the color schemes "GitHub Light Default" and "GitHub Dark Dimmed" to settings.json
-    and makes them the default for all profiles, also WSL. Windows Terminal reloads the
-    file by itself. Safe to run again, no administrator rights needed.
+    Installs JetBrainsMono Nerd Font for your user if it is missing (downloads about 130 MB).
+    Adds the color schemes "GitHub Light Default" and "GitHub Dark Dimmed" to settings.json.
+    Makes the font and the colors the default for all profiles, also WSL. Windows Terminal
+    reloads the file by itself. Safe to run again, no administrator rights needed.
 
     The old file is kept next to it as settings.json.<time>.bak; comments in it are
-    not carried over. Profiles with a color scheme of their own keep it.
+    not carried over. Profiles with a font or color scheme of their own keep it.
 
 .EXAMPLE
     .\scripts\setup-windows-terminal.ps1
 #>
 
 $ErrorActionPreference = "Stop"
+
+$Font = "JetBrainsMono Nerd Font"
 
 # The palettes Ghostty uses. The Windows Terminal files of github.com/mbadolato/iTerm2-Color-Schemes
 # have other grays. Selection: GitHub's VS Code theme.
@@ -54,6 +58,42 @@ function Set-Property($Object, [string]$Name, $Value) {
     else { $Object | Add-Member -NotePropertyName $Name -NotePropertyValue $Value }
 }
 
+function Install-Font {
+    Add-Type -AssemblyName System.Drawing, System.IO.Compression.FileSystem
+    # Older Windows interfaces know it by its short name.
+    if ([Drawing.FontFamily]::Families.Name -match "^($Font|JetBrainsMono NF)$") { return }
+
+    Write-Host "Downloading $Font (about 130 MB)..."
+    $download = Join-Path $env:TEMP "JetBrainsMono-$PID.zip"
+    $folder = Join-Path $env:LOCALAPPDATA "Microsoft\Windows\Fonts"
+    $key = "HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts"
+    $gdi = Add-Type -PassThru -Namespace Win32 -Name Gdi -MemberDefinition @'
+[DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern int AddFontResource(string file);
+'@
+    try {
+        $ProgressPreference = "SilentlyContinue" # the progress bar makes the download much slower
+        Invoke-WebRequest -UseBasicParsing -OutFile $download `
+            -Uri "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip"
+        New-Item -ItemType Directory -Force $folder | Out-Null
+        if (-not (Test-Path $key)) { New-Item -Force $key | Out-Null }
+
+        $zip = [IO.Compression.ZipFile]::OpenRead($download)
+        # Not the variants in the same zip: NerdFontMono, NerdFontPropo and NL.
+        $entries = @($zip.Entries | Where-Object { $_.Name -like "JetBrainsMonoNerdFont-*.ttf" })
+        if (-not $entries) { throw "no font files in the download" }
+        foreach ($entry in $entries) {
+            $file = Join-Path $folder $entry.Name
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $file, $true)
+            Set-ItemProperty $key "$($entry.Name -replace '\.ttf$') (TrueType)" $file
+            $gdi::AddFontResource($file) | Out-Null # usable now, without signing out
+        }
+    }
+    finally {
+        if ($zip) { $zip.Dispose() }
+        Remove-Item $download -ErrorAction SilentlyContinue
+    }
+}
+
 $files = @(
     "Packages\Microsoft.WindowsTerminal_8wekyb3d8bbwe\LocalState\settings.json"         # Microsoft Store, Windows 11
     "Packages\Microsoft.WindowsTerminalPreview_8wekyb3d8bbwe\LocalState\settings.json"  # Preview
@@ -61,6 +101,12 @@ $files = @(
 ) | ForEach-Object { Join-Path $env:LOCALAPPDATA $_ } | Where-Object { Test-Path $_ }
 
 if (-not $files) { throw "No settings.json found. Start Windows Terminal once, then run this script again." }
+
+try { Install-Font }
+catch {
+    Write-Warning "Could not install $Font, so the font stays as it is: $_"
+    $Font = $null
+}
 
 foreach ($file in $files) {
     $old = [IO.File]::ReadAllText($file)
@@ -70,7 +116,12 @@ foreach ($file in $files) {
     if (-not $settings.profiles) { Set-Property $settings "profiles" ([pscustomobject]@{ list = @() }) }
     if ($settings.profiles -is [array]) { Set-Property $settings "profiles" ([pscustomobject]@{ list = $settings.profiles }) }
     if (-not $settings.profiles.defaults) { Set-Property $settings.profiles "defaults" ([pscustomobject]@{}) }
-    Set-Property $settings.profiles.defaults "colorScheme" ([pscustomobject]@{ light = $Schemes[0].name; dark = $Schemes[1].name })
+    $defaults = $settings.profiles.defaults
+    Set-Property $defaults "colorScheme" ([pscustomobject]@{ light = $Schemes[0].name; dark = $Schemes[1].name })
+    if ($Font) {
+        if (-not $defaults.font) { Set-Property $defaults "font" ([pscustomobject]@{}) }
+        Set-Property $defaults.font "face" $Font
+    }
 
     $others = @($settings.schemes | Where-Object { $_ -and $_.name -notin $Schemes.name })
     Set-Property $settings "schemes" ([object[]]($others + $Schemes))
@@ -78,8 +129,8 @@ foreach ($file in $files) {
     # A fixed app theme would also fix the color scheme; "system" is the default.
     if ($settings.theme -in "dark", "light") { Set-Property $settings "theme" "system" }
 
-    $own = @($settings.profiles.list | Where-Object { $_.colorScheme } | ForEach-Object { $_.name })
-    if ($own) { Write-Host "Keep their own color scheme: $($own -join ', ')" -ForegroundColor Yellow }
+    $own = @($settings.profiles.list | Where-Object { $_.colorScheme -or $_.font.face } | ForEach-Object { $_.name })
+    if ($own) { Write-Host "Keep their own font or color scheme: $($own -join ', ')" -ForegroundColor Yellow }
 
     $new = $settings | ConvertTo-Json -Depth 32
     if ($new -eq $old) {
