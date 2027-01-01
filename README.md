@@ -71,6 +71,7 @@ For deeper details, consult the following guides:
 * **[Dotfiles - Single Owner](file:///docs/dotfiles/owner.md)** — Keeping local dotfiles in this repository.
 * **[Dotfiles - Shared Repo](file:///docs/dotfiles/shared.md)** — Setting up individual external dotfile repositories and configuring SSH deploy keys.
 * **[Python Workflow](file:///docs/dotfiles/python.md)** — Automated project virtual environments using `uv` + `direnv`.
+* **[Light and Dark Theme](file:///docs/dotfiles/theme.md)** — One theme for all tools that follows the light/dark switch of macOS, Linux and Windows.
 
 ### **Testing & CI**
 * **[Testing System](file:///docs/testing.md)** — How container-based syntax checks, idempotency, and automated VM tests are executed.

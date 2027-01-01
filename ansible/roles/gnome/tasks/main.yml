@@ -13,6 +13,30 @@
     state: present
   become: true
 
+# Blue like macOS, Windows and Debian; the default of Ubuntu is orange. This changes
+# only the default: a color chosen in the settings stays.
+- name: Make blue the default accent color on Ubuntu
+  ansible.builtin.copy:
+    content: |
+      [org.gnome.desktop.interface:ubuntu]
+      gtk-theme='Yaru-blue'
+      icon-theme='Yaru-blue'
+      {% if ansible_facts['distribution_version'] is version('24.10', '>=') %}
+      accent-color='blue'
+      {% endif %}
+    dest: /usr/share/glib-2.0/schemas/90_workstation.gschema.override
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  register: gnome_accent
+  when: ansible_facts['distribution'] == 'Ubuntu'
+
+- name: Compile the GNOME settings
+  ansible.builtin.command: glib-compile-schemas /usr/share/glib-2.0/schemas
+  become: true
+  when: gnome_accent is changed
+
 - name: Enable GDM
   ansible.builtin.service:
     name: "{{ gnome_service }}"

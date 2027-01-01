@@ -6,4 +6,5 @@ gnome_packages:
   - gnome-terminal
   - nautilus
   - gdm3
+  - libglib2.0-bin # glib-compile-schemas
 gnome_service: gdm3

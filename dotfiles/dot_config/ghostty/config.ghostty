@@ -3,7 +3,8 @@
 # The default font is a built-in JetBrains Mono with Nerd Font symbols.
 
 font-size = 14
-theme = Catppuccin Mocha
+# Follows the light/dark setting of the system.
+theme = light:GitHub Light Default,dark:GitHub Dark Dimmed
 
 # Servers do not know Ghostty's own xterm-ghostty, which breaks tmux, less and
 # the Backspace key over ssh.

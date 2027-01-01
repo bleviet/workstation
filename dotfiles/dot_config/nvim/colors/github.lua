@@ -1,0 +1,117 @@
+-- GitHub Light and GitHub Dark Dimmed, the same colors as in Ghostty and VS Code.
+-- Neovim runs this file again when 'background' changes, so it follows the terminal.
+-- Not the plugin projekt0n/github-nvim-theme: it loses its colors since Neovim 0.12.2.
+
+local c = vim.o.background == "light"
+    and {
+      bg = "#ffffff", fg = "#1f2328", gray = "#59636e", faint = "#6e7781", space = "#c8d1da", border = "#d1d9e0",
+      line = "#f6f8fa", side = "#f6f8fa", select = "#bbdfff", search = "#fae17d", match = "#d4a72c",
+      add = "#dafbe1", delete = "#ffebe9", change = "#ddf4ff", text = "#b6e3ff",
+      red = "#cf222e", orange = "#953800", yellow = "#9a6700", green = "#116329", blue = "#0550ae", accent = "#0969da",
+      purple = "#6639ba", string = "#0a3069",
+    }
+  or {
+    bg = "#22272e", fg = "#d1d7e0", gray = "#9198a1", faint = "#8b949e", space = "#444c56", border = "#444c56",
+    line = "#282e36", side = "#1c2128", select = "#2e4d78", search = "#4f3c12", match = "#805400",
+    add = "#243531", delete = "#3a2b31", change = "#253a55", text = "#2b5586",
+    red = "#f47067", orange = "#f69d50", yellow = "#c69026", green = "#8ddb8c", blue = "#6cb6ff", accent = "#539bf5",
+    purple = "#dcbdfb", string = "#96d0ff",
+  }
+
+vim.cmd("highlight clear")
+vim.g.colors_name = "github"
+
+local groups = {
+  -- editor
+  Normal = { fg = c.fg, bg = c.bg },
+  NormalFloat = { fg = c.fg, bg = c.bg },
+  FloatBorder = { fg = c.gray, bg = c.bg },
+  FloatTitle = { fg = c.blue, bg = c.bg, bold = true },
+  CursorLine = { bg = c.line },
+  ColorColumn = { bg = c.line },
+  LineNr = { fg = c.faint },
+  CursorLineNr = { fg = c.fg, bold = true },
+  SignColumn = {},
+  Visual = { bg = c.select },
+  Search = { bg = c.search },
+  CurSearch = { fg = c.fg, bg = c.match, bold = true },
+  IncSearch = { link = "CurSearch" },
+  MatchParen = { fg = c.blue, bg = c.select, bold = true },
+  Pmenu = { fg = c.fg, bg = c.side },
+  PmenuSel = { bg = c.select },
+  PmenuThumb = { bg = c.faint },
+  StatusLine = { fg = c.fg, bg = c.side },
+  StatusLineNC = { fg = c.gray, bg = c.side },
+  TabLine = { fg = c.gray, bg = c.side },
+  TabLineFill = { bg = c.side },
+  TabLineSel = { fg = c.fg, bg = c.bg, bold = true },
+  WinSeparator = { fg = c.border },
+  Folded = { fg = c.gray, bg = c.side },
+  NonText = { fg = c.faint },
+  Conceal = { fg = c.faint },
+  Whitespace = { fg = c.space },
+  Directory = { fg = c.accent },
+  Title = { fg = c.blue, bold = true },
+  ErrorMsg = { fg = c.red },
+  WarningMsg = { fg = c.yellow },
+  MoreMsg = { fg = c.accent },
+  Question = { fg = c.accent },
+  DiffAdd = { bg = c.add },
+  DiffDelete = { bg = c.delete },
+  DiffChange = { bg = c.change },
+  DiffText = { bg = c.text },
+  Added = { fg = c.green },
+  Removed = { fg = c.red },
+  Changed = { fg = c.yellow },
+  -- code
+  Comment = { fg = c.gray },
+  Constant = { fg = c.blue },
+  String = { fg = c.string },
+  Identifier = { fg = c.fg },
+  Function = { fg = c.purple },
+  Statement = { fg = c.red },
+  Operator = { fg = c.red },
+  PreProc = { fg = c.red },
+  Type = { fg = c.orange },
+  Special = { fg = c.blue },
+  Delimiter = { fg = c.fg },
+  Underlined = { fg = c.accent, underline = true },
+  Todo = { fg = c.yellow, bold = true },
+  ["@variable"] = { fg = c.fg },
+  ["@variable.builtin"] = { fg = c.blue },
+  ["@property"] = { fg = c.blue },
+  ["@type.builtin"] = { fg = c.red },
+  ["@constructor"] = { fg = c.orange },
+  ["@module"] = { fg = c.orange },
+  ["@string.escape"] = { fg = c.red },
+  ["@string.special.url"] = { link = "Underlined" },
+  ["@tag"] = { fg = c.green },
+  ["@tag.attribute"] = { fg = c.blue },
+  ["@markup.heading"] = { link = "Title" },
+  ["@markup.raw"] = { fg = c.blue },
+  ["@markup.link"] = { fg = c.accent },
+  -- messages of language servers and linters
+  DiagnosticError = { fg = c.red },
+  DiagnosticWarn = { fg = c.yellow },
+  DiagnosticInfo = { fg = c.accent },
+  DiagnosticHint = { fg = c.gray },
+  DiagnosticOk = { fg = c.green },
+  -- plugins whose own colors are too pale: status line, file tree, jump labels
+  LuaLineDiffAdd = { fg = c.green },
+  LuaLineDiffChange = { fg = c.yellow },
+  LuaLineDiffDelete = { fg = c.red },
+  NeoTreeDimText = { fg = c.gray },
+  NeoTreeMessage = { fg = c.gray, italic = true },
+  NeoTreeDotfile = { fg = c.gray },
+  NeoTreeFadeText1 = { fg = c.gray },
+  NeoTreeFadeText2 = { fg = c.faint },
+  NeoTreeFileStats = { fg = c.gray },
+  NeoTreeFileStatsHeader = { fg = c.gray, bold = true },
+  NeoTreeModified = { fg = c.yellow },
+  NeoTreeGitUntracked = { fg = c.green, italic = true },
+  NeoTreeGitConflict = { fg = c.orange, bold = true },
+  FlashLabel = { fg = c.bg, bg = c.red, bold = true },
+}
+for name, value in pairs(groups) do
+  vim.api.nvim_set_hl(0, name, value)
+end

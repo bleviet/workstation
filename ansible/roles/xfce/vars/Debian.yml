@@ -4,5 +4,6 @@ xfce_packages:
   - xfce4-goodies
   - xfce4-terminal
   - thunar
+  - gnome-themes-extra # Adwaita-dark, the dark style in Settings > Appearance
   - lightdm
   - lightdm-gtk-greeter

@@ -18,8 +18,12 @@ export LS_COLORS='di=35:ln=36:ex=32:bd=33;44:cd=33;41:pi=35:so=33:*.tar=31:*.gz=
 # Use the terminal's ANSI palette for bat (also picked up by git delta)
 export BAT_THEME="ansi"
 
-# Use the terminal's 16-color ANSI palette for fzf
-export FZF_DEFAULT_OPTS="--color=16"
+# Use the terminal's 16-color ANSI palette for fzf. Current line inverted: its
+# default grays are unreadable in some light schemes.
+export FZF_DEFAULT_OPTS="--color=16,fg+:-1:reverse,bg+:-1,hl+:-1:reverse:underline,gutter:244"
+
+# One place for the lazygit config; its default on macOS is ~/Library
+export LG_CONFIG_FILE="$HOME/.config/lazygit/config.yml"
 
 export EDITOR=nvim
 

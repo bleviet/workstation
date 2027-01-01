@@ -82,5 +82,5 @@ github_binaries:
 
 # VS Code extensions to install automatically
 vscode_extensions:
-  - dracula-theme.theme-dracula
+  - github.github-vscode-theme
   - mshr-h.veriloghdl

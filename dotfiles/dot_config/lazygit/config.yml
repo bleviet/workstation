@@ -1,0 +1,6 @@
+# Only what differs from the lazygit defaults. In dark mode the selected line is
+# normal text on blue, which is hard to read.
+gui:
+  darkTheme:
+    selectedLineBgColor: ['#373e47']
+    inactiveViewSelectedLineBgColor: ['#2d333b']

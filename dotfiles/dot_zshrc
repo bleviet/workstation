@@ -1,6 +1,9 @@
 export ZSH="$HOME/.oh-my-zsh"
 ZSH_THEME="robbyrussell"
 plugins=(git zsh-autosuggestions zsh-syntax-highlighting)
+# Fixed gray: the defaults (bright black, black) nearly vanish in light schemes
+ZSH_AUTOSUGGEST_HIGHLIGHT_STYLE='fg=243'
+typeset -A ZSH_HIGHLIGHT_STYLES=(comment fg=243)
 [ -f "$ZSH/oh-my-zsh.sh" ] && source "$ZSH/oh-my-zsh.sh"
 
 ###############################################################################

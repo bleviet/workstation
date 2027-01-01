@@ -40,6 +40,9 @@ it, edit that file before running `bootstrap.sh` — see
 Caps Lock acts as Left Ctrl afterwards. On Windows (also for WSL) run
 `.\scripts\remap-caps-lock.ps1` once — see [Caps Lock as Left Ctrl](keyboard.md).
 
+All tools follow the light/dark switch of the system. For Windows Terminal run
+`.\scripts\setup-windows-terminal.ps1` once — see [Light and dark theme](../dotfiles/theme.md).
+
 ## Daily use
 
 ```bash

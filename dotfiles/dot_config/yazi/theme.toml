@@ -1,19 +1,33 @@
-# Only what differs from yazi's built-in theme. ANSI color names, so it follows
-# the terminal's color scheme. The built-in pairs (default text on blue, blue on
-# gray) are unreadable with pastel palettes such as Catppuccin.
-
-[tabs]
-active   = { fg = "black", bg = "blue", bold = true }
-inactive = { fg = "blue", bg = "black" }
-
-[mode]
-normal_main = { fg = "black", bg = "blue", bold = true }
-normal_alt  = { fg = "blue", bg = "black" }
-select_main = { fg = "black", bg = "red", bold = true }
-select_alt  = { fg = "red", bg = "black" }
-unset_main  = { fg = "black", bg = "red", bold = true }
-unset_alt   = { fg = "red", bg = "black" }
+# Only what differs from yazi's built-in theme. Accent colors of the terminal, so
+# it follows the light/dark scheme. Labels are reversed (text in the background
+# color), which is readable wherever the accent itself is.
 
 [mgr]
-count_copied = { fg = "black", bg = "green" }
-count_cut    = { fg = "black", bg = "red" }
+count_copied   = { fg = "green", reversed = true }
+count_cut      = { fg = "red", reversed = true }
+count_selected = { fg = "yellow", reversed = true }
+
+[tabs]
+active    = { fg = "blue", reversed = true, bold = true }
+inactive  = { fg = "blue" }
+sep_inner = { open = "", close = "" }
+sep_outer = { open = "", close = "" }
+
+[mode]
+normal_main = { fg = "blue", reversed = true, bold = true }
+normal_alt  = { fg = "blue" }
+select_main = { fg = "red", reversed = true, bold = true }
+select_alt  = { fg = "red" }
+unset_main  = { fg = "red", reversed = true, bold = true }
+unset_alt   = { fg = "red" }
+
+[status]
+sep_left        = { open = "", close = "" }
+sep_right       = { open = "", close = "" }
+perm_sep        = { fg = "#767676" }
+progress_normal = { fg = "green" }
+
+[which]
+cand = { fg = "cyan" }
+rest = { fg = "#767676" }
+desc = {}
