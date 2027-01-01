@@ -46,7 +46,7 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
 .\scripts\setup-windows-ssh.ps1                      # expose Windows (:22) + WSL2 (:2222) SSH on LAN
 .\scripts\setup-windows-ssh.ps1 -WslDistro wsl-fpga-dev   # target a specific WSL2 instance
 .\scripts\remap-caps-lock.ps1 [-Remove]              # Caps Lock -> Left Ctrl on Windows (elevates itself; restart after)
-.\scripts\setup-windows-terminal.ps1                 # Windows Terminal: GitHub colors that follow the Windows light/dark switch
+.\scripts\setup-windows-terminal.ps1                 # Windows Terminal: JetBrains Mono, GitHub colors that follow the Windows light/dark switch
 .\scripts\optimize-windows-network.ps1 [-FixBridge]   # report / remove a Wi-Fi-only network bridge (stalled downloads, SMB, Xpra)
 ./scripts/setup-wsl-ssh.sh                           # standalone WSL2 sshd setup on port 2222 (automated for wsl_instances)
 ./scripts/check-xpra-remote.sh                       # verify sshd/xpra session/portproxy/no Wi-Fi bridge from inside WSL2
@@ -138,6 +138,9 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
   tools use its accent colors so the light/dark switch of the OS reaches them all.
   Labels use `reverse`, never a fixed text color on an accent. No ANSI black or
   white (terminals disagree on them). See `docs/dotfiles/theme.md`.
+- **Fonts**: `JetBrainsMono Nerd Font` for code (exactly this name, `JetBrains Mono` is
+  not installed), Inter for Linux desktops. Linux configs say `Sans` and `Monospace`;
+  `dot_config/fontconfig/fonts.conf` decides what they are.
 - `.editorconfig`: 2-space indent for `yml/yaml/toml/json/sh`; LF everywhere
   (enforced via `.gitattributes`); trim trailing whitespace. YAML roles follow
   this — don't introduce tabs or CRLF.
