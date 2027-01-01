@@ -21,6 +21,12 @@
       - lazygit
       - starship
       - yazi
+      # Previews in yazi: video, archives, PDF, SVG, HEIC and other image formats.
+      - ffmpeg
+      - sevenzip
+      - poppler
+      - resvg
+      - imagemagick
       - zoxide
       - git-delta
       - neovim
