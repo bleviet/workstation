@@ -1,0 +1,19 @@
+# Only what differs from yazi's built-in theme. ANSI color names, so it follows
+# the terminal's color scheme. The built-in pairs (default text on blue, blue on
+# gray) are unreadable with pastel palettes such as Catppuccin.
+
+[tabs]
+active   = { fg = "black", bg = "blue", bold = true }
+inactive = { fg = "blue", bg = "black" }
+
+[mode]
+normal_main = { fg = "black", bg = "blue", bold = true }
+normal_alt  = { fg = "blue", bg = "black" }
+select_main = { fg = "black", bg = "red", bold = true }
+select_alt  = { fg = "red", bg = "black" }
+unset_main  = { fg = "black", bg = "red", bold = true }
+unset_alt   = { fg = "red", bg = "black" }
+
+[mgr]
+count_copied = { fg = "black", bg = "green" }
+count_cut    = { fg = "black", bg = "red" }
