@@ -34,8 +34,8 @@
       - xpra-x11
       - xpra-codecs-extras
     state: present
+    # Always, because the repository above may be new.
     update_cache: true
-    cache_valid_time: 3600
   become: true
   when: ansible_facts['os_family'] == 'Debian'
 
@@ -132,6 +132,8 @@
   ansible.builtin.wait_for:
     path: /run/user/{{ xpra_uid }}/bus
     timeout: 30
+  become: "{{ dev_user != ansible_facts['user_id'] }}"
+  become_user: "{{ dev_user }}"
   when:
     - ansible_facts['service_mgr'] == 'systemd'
     - not xpra_in_container | bool
