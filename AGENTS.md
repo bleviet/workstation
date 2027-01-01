@@ -83,7 +83,8 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
 - `features.{editor,fpga,xrdp,xpra}` are conservative-by-default; enable per host
   (`localhost` auto-enables `xpra` on WSL2 only; opt-in on macOS). `xpra` is server-side on
   Debian/Ubuntu only, client-side on macOS; it never restarts a running session (that kills
-  GUI apps). `xpra_build_from_source: true` builds it from PyPI with uv where xpra.org is blocked.
+  GUI apps). `xpra_build_from_source: true` builds it from PyPI with uv where xpra.org is blocked,
+  and on macOS it builds `/Applications/Xpra.app`.
   `scripts/build-xpra-windows.sh` builds the Windows client with MSYS2. Both pin version and
   checksum: change them together. `xpra.sh` picks `DISPLAY` only in SSH sessions and syncs it
   from tmux (test: `tests/bats/xpra.bats`). See `docs/provisioning/xpra-remote-gui.md`.

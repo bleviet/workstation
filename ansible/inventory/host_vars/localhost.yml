@@ -27,8 +27,8 @@ features:
   xrdp: false
   # KeePassXC, with the SSH agent at ~/.ssh/agent.sock
   keepassxc: true
-  # Xpra: server on a WSL2 dev PC (not in containers). Off on macOS: the client
-  # needs a hand-installed Xpra.app; opt in with `xpra: true` in your private inventory.
+  # Xpra: server on a WSL2 dev PC (not in containers). Off on macOS: opt in with
+  # `xpra: true` and `xpra_build_from_source: true` in your private inventory.
   xpra: >-
     {{
       ansible_facts['kernel'] | lower is search('microsoft') and

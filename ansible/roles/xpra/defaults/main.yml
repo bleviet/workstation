@@ -12,6 +12,7 @@ xpra_channel: stable
 # Build xpra from source instead, for networks that block xpra.org. Needs only
 # the distribution's mirror, PyPI (or the mirror in dev_user's uv.toml) and uv
 # (dev-tools role). Takes a few minutes, and apt does not update it.
+# On macOS this builds /Applications/Xpra.app, with libraries from Homebrew.
 xpra_build_from_source: false
 
 # To update: take the version and the sha256 of its .tar.gz from

@@ -23,12 +23,14 @@ No extra ports are opened. Xpra tunnels through the existing sshd from the `ssh`
 | Windows | Xpra client from xpra.org, or [built from source](#windows-client) | by hand, `scripts/build-xpra-windows.sh` |
 | Windows | `xpra-attach`: `ssh <host>` also [attaches Xpra](#attach-automatically-from-windows), from WSL, PowerShell and VS Code | `scripts/setup-xpra-attach.ps1` |
 | Windows | No Wi-Fi-only network bridge in the path (see [Troubleshooting](#troubleshooting-slow-or-stalling-transfers)) | `scripts/optimize-windows-network.ps1` |
-| macOS | Xpra.app, low-latency `~/Library/Application Support/Xpra/xpra.conf` block | `xpra` role |
+| macOS | Xpra.app, [built from source](#mac-client) or from xpra.org | `xpra` role, or by hand |
+| macOS | Low-latency block in `~/Library/Application Support/Xpra/xpra.conf` | `xpra` role |
 | macOS | `~/.config/shell/xpra_ssh.sh`: `ssh <alias>` auto-attaches Xpra and detaches on exit | `xpra` role (`xpra_client_hosts`) |
 
 `features.xpra` turns this on. The `localhost` host enables it automatically on
-WSL2 (server), but not in containers. On macOS (client) it is off by default:
-install Xpra.app by hand first, then set `features.xpra: true`.
+WSL2 (server), but not in containers. On macOS (client) it is off by default,
+because the role needs Xpra.app: it can [build the app](#mac-client), or you
+install it by hand first.
 
 ## New PC setup
 
@@ -55,9 +57,8 @@ install Xpra.app by hand first, then set `features.xpra: true`.
    ./scripts/check-xpra-remote.sh             # sshd, xpra session, portproxy target, network bridge
    ```
 
-4. **MacBook**: install Xpra.app, set `features.xpra: true` and run the playbook
-   there too, or do it all by hand: install
-   Xpra.app, add a `~/.ssh/config` entry such as
+4. **MacBook**: set `features.xpra: true` and `xpra_build_from_source: true`
+   (see [Mac client](#mac-client)). Add a `~/.ssh/config` entry such as
 
    ```sshconfig
    Host my-dev-pc-wsl
@@ -69,7 +70,8 @@ install Xpra.app by hand first, then set `features.xpra: true`.
    and list the alias in `xpra_client_hosts` for `localhost`. Real hosts belong
    in your private inventory (`host_vars/localhost.yml` there), not in this
    repo. Add `hostname`/`port`/`user` there to let Ansible write that Host
-   block. Then `ssh my-dev-pc-wsl` and launch e.g. `quartus &`.
+   block. Run the playbook on the Mac, then `ssh my-dev-pc-wsl` and launch e.g.
+   `quartus &`.
 
 ## Networks that block xpra.org
 
@@ -106,7 +108,32 @@ xpra_build_from_source: true
   you delete them.
 - **Tested** on Debian 13, Ubuntu 24.04 and 26.04 (x86-64).
 
-This covers the server only. Xpra.app for the Mac still has to come from xpra.org.
+That is the server. The clients have their own builds:
+
+### Mac client
+
+Homebrew no longer offers Xpra. With `features.xpra: true` and
+`xpra_build_from_source: true`, the role builds `/Applications/Xpra.app`.
+
+- **Needs** Homebrew, PyPI, astral.sh or GitHub (for the app's own Python) and `uv`
+  from the `dev-tools` role, but no administrator rights.
+- **Takes** about 20 seconds on an M5 Pro, 60 MB of downloads and 110 MB of disk,
+  plus the libraries from Homebrew. They have to stay installed, because the app uses
+  them. Later runs build again only for a new version, or when a Homebrew upgrade
+  broke the app.
+- **Replaces** an Xpra.app that is already in `/Applications`. Your settings stay.
+- **Leaves out** audio, printing, webcam support and Apple's video decoder.
+- **Updates**: change `xpra_source_version` and `xpra_source_sha256`, as for the
+  server.
+- **Tested** on macOS 27.3 (Apple Silicon) with servers on Ubuntu 24.04 and on
+  WSL2 (Ubuntu 26.04).
+
+In the remote windows, Cmd acts as Ctrl: Cmd+C copies, Cmd+S saves. The Ctrl key
+itself does nothing there. To use Ctrl as Ctrl instead, add `swap-keys = no` to
+`~/Library/Application Support/Xpra/xpra.conf`, outside the Ansible block.
+
+If no window opens after `ssh <alias>`, log in again. Xpra 7.0.3 fails to connect
+when you switch to another desktop (Space) in the first second.
 
 ### Windows client
 

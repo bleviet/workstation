@@ -1,0 +1,110 @@
+---
+# Builds Xpra.app from xpra's source package on PyPI, with the libraries from
+# Homebrew. uv comes from the dev-tools role.
+
+- name: Install the libraries for building and running Xpra.app
+  community.general.homebrew:
+    name: "{{ xpra_mac_packages }}"
+    state: present
+  # Homebrew's parallel downloads sometimes fail on their own temp files.
+  register: xpra_mac_brew
+  until: xpra_mac_brew is succeeded
+  retries: 2
+  delay: 5
+
+# Also fails when a Homebrew upgrade replaced a library, so that leads to a new
+# build.
+- name: Check for a working build of Xpra.app {{ xpra_source_version }}
+  ansible.builtin.command:
+    argv:
+      - "{{ xpra_mac_app }}/Contents/Resources/bin/python3"
+      - -c
+      - "{{ xpra_mac_check }}"
+  register: xpra_mac_build
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Build and install Xpra.app {{ xpra_source_version }}
+  when: xpra_mac_build.rc != 0
+  block:
+    - name: Create an empty Xpra.app
+      ansible.builtin.file:
+        path: "{{ xpra_mac_app }}{{ item.path }}"
+        state: "{{ item.state }}"
+        mode: "0755"
+      loop:
+        - {path: "", state: absent}
+        - {path: /Contents/MacOS, state: directory}
+        - {path: /Contents/Resources/build, state: directory}
+
+    - name: Describe Xpra.app to macOS
+      ansible.builtin.template:
+        src: xpra-Info.plist.j2
+        dest: "{{ xpra_mac_app }}/Contents/Info.plist"
+        mode: "0644"
+
+    - name: Copy the source of the program that starts xpra
+      ansible.builtin.copy:
+        src: xpra-launcher.c
+        dest: "{{ xpra_mac_app }}/Contents/Resources/build/launcher.c"
+        mode: "0644"
+
+    # The app gets its own Python, so that no upgrade of another Python breaks it.
+    # Python finds Homebrew's libraries only with the rpath.
+    #
+    # xpra expects the headers of PyGObject and pycairo where a Linux package has
+    # them, with .pc files. The packages from PyPI differ in both.
+    #
+    # GTK needs two small files that Homebrew only has in gobject-introspection.
+    # Installing that would also replace the python3 in the PATH, so the app gets
+    # just these files.
+    - name: Build xpra (takes about a minute)
+      ansible.builtin.shell: |
+        set -e
+        umask 022
+        cd "{{ xpra_mac_app }}/Contents/Resources"
+        trap 'rm -rf "{{ xpra_mac_app }}/Contents/Resources/build"' EXIT
+        brew="{{ xpra_mac_brew_prefix }}"
+        export PATH="$brew/bin:/usr/bin:/bin" LIBRARY_PATH="$brew/lib"
+        export CPATH="$PWD/build/include:$PWD/build/include/pygobject-3.0:$brew/include"
+        export UV_CACHE_DIR="$PWD/build/cache" UV_PYTHON_INSTALL_DIR="$PWD/python" UV_SYSTEM_CERTS=1
+        uv="{{ dev_user_home }}/.local/bin/uv"
+        "$uv" venv --allow-existing --managed-python --python {{ xpra_mac_python }} .
+        python="$(realpath bin/python3)"
+        install_name_tool -add_rpath "$brew/lib" "$python"
+        codesign --force --sign - "$python"
+        "$uv" pip install --python bin/python3 {{ xpra_mac_python_packages | join(' ') }}
+
+        mkdir -p lib/girepository-1.0
+        HOMEBREW_NO_AUTO_UPDATE=1 brew fetch gobject-introspection
+        tar -xzf "$(brew --cache gobject-introspection)" -C lib/girepository-1.0 --strip-components 4 \
+          '*/cairo-1.0.typelib' '*/freetype2-2.0.typelib'
+
+        mkdir build/include
+        ln -s "$PWD"/include/site/python3.*/pygobject/pygobject-3.0 build/include/pygobject-3.0
+        ln -s "$PWD"/lib/python3.*/site-packages/cairo/include build/include/pycairo
+        for name in pygobject-3.0 py3cairo; do
+          printf '%s\n' "Name: $name" "Description: $name" 'Version: 3' 'Requires: gobject-2.0 cairo' > "build/$name.pc"
+        done
+        printf '%s\n' {{ xpra_source_build_tools | join(' ') }} > build/tools.txt
+        echo "xpra=={{ xpra_source_version }} --hash=sha256:{{ xpra_source_sha256 }}" > build/xpra.txt
+        printf '[build_ext]\nparallel = %s\n' "$(/usr/sbin/sysctl -n hw.ncpu)" > build/parallel.cfg
+        export DIST_EXTRA_CONFIG="$PWD/build/parallel.cfg" PKG_CONFIG_PATH="$PWD/build"
+        export XPRA_EXTRA_BUILD_ARGS="{{ xpra_mac_flags | join(' ') }}"
+        "$uv" pip install --python bin/python3 --no-deps --no-binary xpra --build-constraints build/tools.txt --compile-bytecode -r build/xpra.txt
+
+        # On a Mac, xpra expects these two here.
+        ln -s share/xpra/css css
+        sips -s format icns share/icons/xpra-large.png --out xpra.icns
+        clang -Wall -O2 -DRESOURCES="\"$PWD\"" $("$python-config" --includes) -o ../MacOS/Xpra build/launcher.c \
+          -L"$(dirname "$python")/../lib" $("$python-config" --ldflags --embed) -Wl,-rpath,"$brew/lib"
+      changed_when: true
+
+    - name: Check the new build of Xpra.app
+      ansible.builtin.command:
+        argv:
+          - "{{ xpra_mac_app }}/Contents/Resources/bin/python3"
+          - -c
+          - "{{ xpra_mac_check }}"
+      changed_when: false

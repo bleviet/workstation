@@ -94,3 +94,67 @@ xpra_source_check: |
   assert sys.prefix == sys.base_prefix, sys.prefix
   for lib in root.rglob("*.so"):
       importlib.import_module(".".join(["xpra", *lib.relative_to(root).parent.parts, lib.name.split(".")[0]]))
+
+# ── Build from source on macOS ───────────────────────────────────────────────
+xpra_mac_app: /Applications/Xpra.app
+xpra_mac_brew_prefix: "{{ '/opt/homebrew' if ansible_facts['architecture'] == 'arm64' else '/usr/local' }}"
+
+# The finished app uses these libraries, so they have to stay installed.
+xpra_mac_packages:
+  - pkgconf
+  - cairo
+  - glib
+  - gtk+3
+  - gtk-mac-integration
+  - jpeg-turbo
+  - libvpx
+  - lz4
+  - openh264
+  - webp
+  - xxhash
+
+xpra_mac_python: "3.14"
+xpra_mac_python_packages:
+  - certifi
+  - pillow==13.0.0
+  - pycairo==1.29.2
+  - PyGObject==3.58.2
+  - pyobjc-core==13.1
+  - pyobjc-framework-Cocoa==13.1
+  - pyobjc-framework-Quartz==13.1
+
+# Without vt (Apple's video decoder): it needs libyuv, which Homebrew lacks.
+xpra_mac_flags:
+  - --minimal
+  - --with-modules
+  - --with-data
+  - --with-scripts
+  - --with-client
+  - --with-gtk3
+  - --with-cairo
+  - --with-keyboard
+  - --with-clipboard
+  - --with-ssh
+  - --with-http
+  - --with-websockets
+  - --with-rencodeplus
+  - --with-lz4
+  - --with-csc_cython
+  - --with-openh264
+  - --with-vpx
+  - --with-webp
+  - --with-jpeg_encoder
+  - --with-jpeg_decoder
+  - --with-argb
+  - --with-pillow
+  - --without-vt
+
+xpra_mac_check: |
+  import importlib, os, pathlib, xpra
+  app = pathlib.Path("{{ xpra_mac_app }}/Contents")
+  os.environ["GI_TYPELIB_PATH"] = str(app / "Resources/lib/girepository-1.0")
+  root = pathlib.Path(xpra.__file__).parent
+  assert xpra.__version__ == "{{ xpra_source_version }}" and root.is_relative_to(app), root
+  assert (app / "MacOS/Xpra").exists()
+  for lib in root.rglob("*.so"):
+      importlib.import_module(".".join(["xpra", *lib.relative_to(root).parent.parts, lib.name.split(".")[0]]))
