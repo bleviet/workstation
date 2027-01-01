@@ -1,0 +1,56 @@
+#!/bin/bash
+# xpra-attach: shows the GUI apps of a server on this Mac.
+# Managed by Ansible (xpra role), see docs/provisioning/xpra-remote-gui.md.
+#
+#   xpra-attach my-server [display]                  by hand
+#   LocalCommand xpra-attach %r@%n:%p %h [display]   in the ssh config: after each login
+#
+# There is one client per server, and it stays when the ssh session ends.
+# Logs: ~/Library/Logs/Xpra
+
+if [[ ${1:-} == *@*:* ]]; then
+  # Only for a terminal and VS Code, not for git, scp, rsync or Ansible.
+  [[ (-t 0 && -t 1) || -n ${VSCODE_SSH_ASKPASS_NODE:-} ]] || exit 0
+  target=$1 address=$2 display=${3:-{{ xpra_display }}} by_hand=''
+elif [[ -n ${1:-} ]]; then
+  while read -r key value; do
+    case $key in
+      user) user=$value ;;
+      hostname) address=$value ;;
+      port) port=$value ;;
+    esac
+  done < <(ssh -G "$1" 2> /dev/null)
+  target=$user@${1#*@}:$port display=${2:-{{ xpra_display }}} by_hand=1
+else
+  echo "Usage: xpra-attach <host> [display]" >&2
+  exit 2
+fi
+
+log=~/Library/Logs/Xpra/${target%%@*}@$address-${target##*:}-$display.log
+mkdir -p "${log%/*}"
+
+# The client keeps its log locked while it runs, so the next one can't start.
+if [[ -n $by_hand ]] && ! lockf -k -s -t 0 "$log" cp /dev/null "$log"; then
+  echo "Xpra is already connected to $1."
+  exit 0
+fi
+
+# With its own process group (set -m), the client outlives the terminal or VS Code.
+set -m
+nohup lockf -k -s -t 0 "$log" bash -c 'exec "$@" > "$0" 2>&1' "$log" \
+  {{ xpra_mac_app }}/Contents/MacOS/Xpra attach "ssh://$target/$display" \
+  --ssh="{{ xpra_client_ssh_command }} -o BatchMode=yes" \
+  --min-speed={{ xpra_client_min_speed }} \
+  --min-quality={{ xpra_client_min_quality }} \
+  --auto-refresh-delay={{ xpra_client_auto_refresh_delay }} \
+  --splash=no --audio=no --printing=no --webcam=no --mdns=no --notifications=no \
+  > /dev/null 2>&1 < /dev/null &
+[[ -n $by_hand ]] || exit 0
+
+while kill -0 $! 2> /dev/null; do
+  grep -q 'Attached to' "$log" && exit 0
+  sleep 0.25
+done
+echo "Xpra could not connect to $1, see $log" >&2
+grep -vE '^(20|$)' "$log" | tail -n 3 >&2   # what ssh said, without Xpra's own lines
+exit 1

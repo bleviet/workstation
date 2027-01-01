@@ -39,6 +39,6 @@ features:
 # applies this only on WSL2 kernels outside containers). Needed by Xpra clients.
 wsl2_ssh_enabled: true
 
-# Xpra client (macOS): the servers `ssh <alias>` auto-attaches to are real
-# machines, so set xpra_client_hosts in your private inventory's
+# Xpra client (macOS): the servers that `ssh <alias>` and VS Code open Xpra for are
+# real machines, so set xpra_client_hosts in your private inventory's
 # host_vars/localhost.yml (example in roles/xpra/defaults/main.yml).

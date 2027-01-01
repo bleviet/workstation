@@ -22,11 +22,11 @@ No extra ports are opened. Xpra tunnels through the existing sshd from the `ssh`
 | WSL2 | sshd on `:2222` (avoids Windows OpenSSH on `:22`) | `ssh` role (`wsl2_ssh_enabled`) |
 | Windows | OpenSSH, firewall, portproxy `:2222 → WSL2` | `scripts/setup-windows-ssh.ps1` |
 | Windows | Xpra client from xpra.org, or [built from source](#windows-client) | by hand, `scripts/build-xpra-windows.sh` |
-| Windows | `xpra-attach`: `ssh <host>` also [attaches Xpra](#attach-automatically-from-windows), from WSL, PowerShell and VS Code | `scripts/setup-xpra-attach.ps1` |
+| Windows | `xpra-attach`: `ssh <host>` also [attaches Xpra](#attach-automatically), from WSL, PowerShell and VS Code | `scripts/setup-xpra-attach.ps1` |
 | Windows | No Wi-Fi-only network bridge in the path (see [Troubleshooting](#troubleshooting-slow-or-stalling-transfers)) | `scripts/optimize-windows-network.ps1` |
 | macOS | Xpra.app, [built from source](#mac-client) or from xpra.org | `xpra` role, or by hand |
 | macOS | Low-latency block in `~/Library/Application Support/Xpra/xpra.conf` | `xpra` role |
-| macOS | `~/.config/shell/xpra_ssh.sh`: `ssh <alias>` auto-attaches Xpra and detaches on exit | `xpra` role (`xpra_client_hosts`) |
+| macOS | `~/.local/bin/xpra-attach`: `ssh <host>` also [attaches Xpra](#attach-automatically), from a terminal and VS Code | `xpra` role |
 
 `features.xpra` turns this on. The `localhost` host enables it automatically on
 WSL2 (server), but not in containers. On macOS (client) it is off by default,
@@ -59,20 +59,21 @@ install it by hand first.
    ```
 
 4. **MacBook**: set `features.xpra: true` and `xpra_build_from_source: true`
-   (see [Mac client](#mac-client)). Add a `~/.ssh/config` entry such as
+   (see [Mac client](#mac-client)). The server needs an entry in `~/.ssh/config`:
 
    ```sshconfig
    Host my-dev-pc-wsl
      HostName <windows-lan-ip>
      Port 2222
      User <wsl-user>
+     PermitLocalCommand yes
+     LocalCommand xpra-attach %r@%n:%p %h
    ```
 
-   and list the alias in `xpra_client_hosts` for `localhost`. Real hosts belong
-   in your private inventory (`host_vars/localhost.yml` there), not in this
-   repo. Add `hostname`/`port`/`user` there to let Ansible write that Host
-   block. Run the playbook on the Mac, then `ssh my-dev-pc-wsl` and launch e.g.
-   `quartus &`.
+   Ansible writes it if you list the server in `xpra_client_hosts` for `localhost`
+   (example in `ansible/roles/xpra/defaults/main.yml`). Real hosts belong in your
+   private inventory (`host_vars/localhost.yml` there), not in this repo. Run the
+   playbook on the Mac, then `ssh my-dev-pc-wsl` and launch e.g. `quartus &`.
 
 ## Networks that block xpra.org
 
@@ -133,8 +134,8 @@ In the remote windows, Cmd acts as Ctrl: Cmd+C copies, Cmd+S saves. The Ctrl key
 itself does nothing there. To use Ctrl as Ctrl instead, add `swap-keys = no` to
 `~/Library/Application Support/Xpra/xpra.conf`, outside the Ansible block.
 
-If no window opens after `ssh <alias>`, log in again. Xpra 7.0.3 fails to connect
-when macOS switches to another desktop (Space) in the first second.
+If no window opens after `ssh <host>`, run `xpra-attach <host>` on the Mac. Xpra 7.0.3
+fails to connect when macOS switches to another desktop (Space) in the first second.
 
 ### Windows client
 
@@ -173,12 +174,13 @@ it elsewhere, copy it over and unpack it. Otherwise build a similar ZIP from sou
   repair does not fit the new version.
 - **Tested** on Windows 11 (x86-64) with a fresh MSYS2.
 
-## Attach automatically from Windows
+## Attach automatically
 
 With this, `ssh my-server` in a terminal or a VS Code Remote-SSH window also opens
-the Xpra client. On the Mac, the `xpra` role sets up the same for `ssh <alias>`.
+the Xpra client, on the Mac and on Windows.
 
-1. In PowerShell, without administrator rights:
+1. Install `xpra-attach`. On the Mac, the `xpra` role does that. On Windows, run this
+   in PowerShell, without administrator rights:
 
    ```powershell
    .\scripts\setup-xpra-attach.ps1      # portable ZIP: add -Xpra <folder with Xpra.exe>
@@ -192,20 +194,38 @@ the Xpra client. On the Mac, the `xpra` role sets up the same for `ssh <alias>`.
      LocalCommand xpra-attach %r@%n:%p %h
    ```
 
-   For `ssh` in WSL that is `~/.ssh/config` in WSL. For PowerShell and VS Code it is
-   `%USERPROFILE%\.ssh\config`.
+   - **Mac**: `~/.ssh/config`. The role adds the servers in `xpra_client_hosts`. If your
+     private inventory manages the whole file (`keepassxc_ssh_config`), add the lines there.
+   - **`ssh` in WSL**: `~/.ssh/config` in WSL.
+   - **PowerShell and VS Code on Windows**: `%USERPROFILE%\.ssh\config`.
+
+   Is the same file also used on machines without `xpra-attach`? Then write
+   `LocalCommand command -v xpra-attach >/dev/null && xpra-attach %r@%n:%p %h`.
 
 - **One client per server.** More logins, also from WSL and Windows at the same time,
   use the client that is already running.
 - **The client stays** when you close the terminal, so your GUI apps stay visible. To
-  end it, use "Disconnect" in the menu of its tray icon. The apps keep running on the
-  server.
+  end it, quit Xpra in the Dock, or use "Disconnect" in the menu of its tray icon on
+  Windows. The apps keep running on the server.
+- **After sleep or a change of network** on the Mac, Xpra connects again by itself within
+  a minute. Is there still no network then? Log in again later (VS Code does that by
+  itself), and the windows come back.
 - **Login must work without a password**, with a key in the ssh agent. Xpra opens a
   second SSH connection, which cannot ask for one.
-- **In WSL**, only `ssh` in a terminal starts it, not git, scp, rsync or Ansible. With
-  Windows' own `ssh`, every connection to that server does.
+- **On the Mac and in WSL**, only `ssh` in a terminal starts it, and VS Code on the Mac,
+  but not git, scp, rsync or Ansible. With Windows' own `ssh`, every connection to that
+  server does.
 - **Other display than `:100`**: add its number at the end of the `LocalCommand` line.
-- **Nothing opens?** See `%LOCALAPPDATA%\Xpra\Xpra.log` and `%LOCALAPPDATA%\xpra-attach`.
+- **Nothing opens?** On the Mac, `xpra-attach my-server` connects by hand and says what is
+  wrong; the logs are in `~/Library/Logs/Xpra`. On Windows, see
+  `%LOCALAPPDATA%\Xpra\Xpra.log` and `%LOCALAPPDATA%\xpra-attach`.
+
+## VS Code
+
+- **Connected to a server with Remote-SSH**: programs that you start in its terminal open
+  in Xpra, in tmux too. So do the GUI tools that an extension starts on the server.
+- **Terminal of a local window**: `ssh my-server` works as in any other terminal.
+- **Installed on the server**: `code .` in an SSH shell opens VS Code itself in Xpra.
 
 ## GUI apps in containers
 
@@ -287,8 +307,9 @@ a reminder instead.
 - **WSL2 NAT IP changes** after a Windows reboot or `wsl --shutdown`. If the Mac
   can't connect, `check-xpra-remote.sh` reports a stale portproxy target. Re-run
   `setup-windows-ssh.ps1`, or use mirrored networking (no portproxy needed).
-- **Mac shows an existing hand-written `xpra_ssh.sh`.** The role overwrites it
-  but keeps a timestamped backup next to it.
+- **`xpra-attach` replaces the `ssh` function** in `~/.config/shell/xpra_ssh.sh` that the
+  role installed on Macs before. The role removes it. Terminals that are already open
+  keep it until you close them.
 
 ## Troubleshooting: slow or stalling transfers
 

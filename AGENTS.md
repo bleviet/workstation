@@ -87,7 +87,8 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
   and on macOS it builds `/Applications/Xpra.app`.
   `scripts/build-xpra-windows.sh` builds the Windows client with MSYS2. Both pin version and
   checksum: change them together. `xpra.sh` picks `DISPLAY` only in SSH sessions and syncs it
-  from tmux (test: `tests/bats/xpra.bats`). See `docs/provisioning/xpra-remote-gui.md`.
+  from tmux (test: `tests/bats/xpra.bats`). `xpra-attach` (one on the Mac, one on Windows/WSL,
+  same arguments) is called by `LocalCommand` in the ssh config. See `docs/provisioning/xpra-remote-gui.md`.
   Any `features.fpga.*` sub-flag pulls shared USB/JTAG libs + groups. `features.fpga`
   must be a dict (`vivado`/`quartus`/`oss`), not a scalar — the `when` in `site.yml`
   relies on attribute access.
