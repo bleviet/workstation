@@ -20,6 +20,7 @@ No extra ports are opened. Xpra tunnels through the existing sshd from the `ssh`
 | WSL2 / Linux | `~/.config/shell/xpra.sh`: in SSH sessions, `DISPLAY=:100` so GUI apps appear in Xpra | `xpra` role |
 | WSL2 | sshd on `:2222` (avoids Windows OpenSSH on `:22`) | `ssh` role (`wsl2_ssh_enabled`) |
 | Windows | OpenSSH, firewall, portproxy `:2222 → WSL2` | `scripts/setup-windows-ssh.ps1` |
+| Windows | Xpra client from xpra.org, or [built from source](#windows-client) | by hand, `scripts/build-xpra-windows.sh` |
 | Windows | No Wi-Fi-only network bridge in the path (see [Troubleshooting](#troubleshooting-slow-or-stalling-transfers)) | `scripts/optimize-windows-network.ps1` |
 | macOS | Xpra.app, low-latency `~/Library/Application Support/Xpra/xpra.conf` block | `xpra` role |
 | macOS | `~/.config/shell/xpra_ssh.sh`: `ssh <alias>` auto-attaches Xpra and detaches on exit | `xpra` role (`xpra_client_hosts`) |
@@ -104,8 +105,44 @@ xpra_build_from_source: true
   you delete them.
 - **Tested** on Debian 13, Ubuntu 24.04 and 26.04 (x86-64).
 
-This covers the server only. The client (Xpra.app, or Xpra on Windows) still has
-to come from xpra.org.
+This covers the server only. Xpra.app for the Mac still has to come from xpra.org.
+
+### Windows client
+
+If you can bring files to the PC, use the official portable ZIP,
+`Xpra-Light-x86_64.zip` from [xpra.org](https://xpra.org/stable/windows/): download
+it elsewhere, copy it over and unpack it. Otherwise build a similar ZIP from source:
+
+1. Install [MSYS2](https://www.msys2.org) and open "MSYS2 UCRT64" from the start
+   menu.
+2. Run `pacman -Syu`. If that closes the window, open it again and repeat the
+   command until it has nothing left to do.
+3. Run the script in an empty folder. It needs no other file of this repo.
+
+   ```bash
+   mkdir ~/xpra && cd ~/xpra
+   bash /c/path/to/workstation/scripts/build-xpra-windows.sh
+   # clone inside WSL: bash //wsl.localhost/<distro>/path/to/workstation/scripts/...
+   ```
+
+4. Unpack the ZIP; the last line of the output says where it is. Open PowerShell
+   in the folder with `Xpra_cmd.exe` and connect:
+
+   ```powershell
+   .\Xpra_cmd.exe attach ssh://user@host/100      # WSL2 server: user@host:2222/100
+   ```
+
+- **Needs** msys2.org and PyPI, but no administrator rights. Where PyPI is
+  blocked, put `xpra-7.0.3.tar.gz` into the folder yourself before you run the
+  script. It checks the file either way.
+- **Takes** about 8 minutes on a fast PC, 500 MB of downloads and 3 GB of disk.
+  The client runs without MSYS2. Once the ZIP is unpacked somewhere else, you can
+  delete MSYS2.
+- **Leaves out** audio, printing and webcam support.
+- **Updates**: change version and checksum at the top of the script, and in the
+  role as well. The script also repairs a few errors in Xpra 7.0.3. It stops if a
+  repair does not fit the new version.
+- **Tested** on Windows 11 (x86-64) with a fresh MSYS2.
 
 ## Why these settings
 

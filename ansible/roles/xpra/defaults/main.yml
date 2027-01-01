@@ -15,7 +15,8 @@ xpra_channel: stable
 xpra_build_from_source: false
 
 # To update: take the version and the sha256 of its .tar.gz from
-# https://pypi.org/project/xpra/#files
+# https://pypi.org/project/xpra/#files and use both in
+# scripts/build-xpra-windows.sh too.
 xpra_source_version: "7.0.3"
 xpra_source_sha256: d62e75b3ede6c0a014f52bf8b7f0cbc6b98b910c634773780d240f25be9f2e74
 xpra_source_build_tools:

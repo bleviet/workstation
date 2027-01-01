@@ -50,6 +50,7 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
 .\scripts\optimize-windows-network.ps1 [-FixBridge]   # report / remove a Wi-Fi-only network bridge (stalled downloads, SMB, Xpra)
 ./scripts/setup-wsl-ssh.sh                           # standalone WSL2 sshd setup on port 2222 (automated for wsl_instances)
 ./scripts/check-xpra-remote.sh                       # verify sshd/xpra session/portproxy/no Wi-Fi bridge from inside WSL2
+./scripts/build-xpra-windows.sh                      # Xpra client for Windows from source where xpra.org is blocked (run in MSYS2 UCRT64 on Windows)
 ```
 
 ## Ansible constraints
@@ -82,7 +83,8 @@ ansible-playbook ansible/site.yml -l wsl_instances  # provision all WSL instance
   (`localhost` auto-enables `xpra` on WSL2 only; opt-in on macOS). `xpra` is server-side on
   Debian/Ubuntu only, client-side on macOS; it never restarts a running session (that kills
   GUI apps). `xpra_build_from_source: true` builds it from PyPI with uv where xpra.org is blocked.
-  See `docs/provisioning/xpra-remote-gui.md`.
+  `scripts/build-xpra-windows.sh` builds the Windows client with MSYS2. Both pin version and
+  checksum: change them together. See `docs/provisioning/xpra-remote-gui.md`.
   Any `features.fpga.*` sub-flag pulls shared USB/JTAG libs + groups. `features.fpga`
   must be a dict (`vivado`/`quartus`/`oss`), not a scalar — the `when` in `site.yml`
   relies on attribute access.
