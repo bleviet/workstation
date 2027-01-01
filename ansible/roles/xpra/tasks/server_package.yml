@@ -31,6 +31,7 @@
       - xpra
       - xpra-x11
       - xpra-codecs-extras
+      - x11-xserver-utils   # xhost
     state: present
     # Always, because the repository above may be new.
     update_cache: true

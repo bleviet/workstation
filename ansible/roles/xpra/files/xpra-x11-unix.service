@@ -1,0 +1,17 @@
+# Managed by Ansible (xpra role)
+# WSL mounts /tmp/.X11-unix read-only. The Xpra session then can't create its socket
+# there, and containers can't open windows in it.
+[Unit]
+Description=Make /tmp/.X11-unix writable for the Xpra session
+# WSL's own mount comes first, the sessions of the users start after logind.
+After=wslg.service
+Before=systemd-logind.service
+ConditionPathExists=/mnt/wslg/.X11-unix
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/mount -o remount,bind,rw /tmp/.X11-unix
+
+[Install]
+WantedBy=multi-user.target

@@ -101,6 +101,35 @@
     - ansible_facts['service_mgr'] == 'systemd'
     - not xpra_in_container | bool
 
+# The session still works without this, but programs in containers find a display
+# only by its socket in /tmp/.X11-unix.
+- name: Look for WSL's display folder
+  ansible.builtin.stat:
+    path: /mnt/wslg/.X11-unix
+  register: xpra_wslg
+
+- name: Install the unit that makes /tmp/.X11-unix writable (WSL)
+  ansible.builtin.copy:
+    src: xpra-x11-unix.service
+    dest: /etc/systemd/system/xpra-x11-unix.service
+    mode: "0644"
+    owner: root
+    group: root
+  become: true
+  when: xpra_wslg.stat.exists
+
+- name: Make /tmp/.X11-unix writable, now and at each start (WSL)
+  ansible.builtin.systemd_service:
+    name: xpra-x11-unix.service
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+  when:
+    - xpra_wslg.stat.exists
+    - ansible_facts['service_mgr'] == 'systemd'
+    - not xpra_in_container | bool
+
 - name: Wait for the dev_user systemd manager
   ansible.builtin.wait_for:
     path: /run/user/{{ xpra_uid }}/bus

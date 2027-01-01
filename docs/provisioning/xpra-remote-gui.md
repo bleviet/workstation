@@ -18,6 +18,7 @@ No extra ports are opened. Xpra tunnels through the existing sshd from the `ssh`
 | WSL2 / Linux | `~/.config/systemd/user/xpra-100.service` + linger (session starts at boot, survives detach) | `xpra` role |
 | WSL2 / Linux | `~/.local/bin/xpra-wm-server`: honours ICCCM synthetic UnmapNotify, which fixes Quartus' "Node Finder" black box | `xpra` role |
 | WSL2 / Linux | `~/.config/shell/xpra.sh`: in SSH sessions, `DISPLAY=:100` so GUI apps appear in Xpra, [also in tmux](#display-in-tmux-and-over-remote-desktop) | `xpra` role |
+| WSL2 | `xpra-x11-unix.service`: makes `/tmp/.X11-unix` writable, for [GUI apps in containers](#gui-apps-in-containers) | `xpra` role |
 | WSL2 | sshd on `:2222` (avoids Windows OpenSSH on `:22`) | `ssh` role (`wsl2_ssh_enabled`) |
 | Windows | OpenSSH, firewall, portproxy `:2222 → WSL2` | `scripts/setup-windows-ssh.ps1` |
 | Windows | Xpra client from xpra.org, or [built from source](#windows-client) | by hand, `scripts/build-xpra-windows.sh` |
@@ -205,6 +206,25 @@ the Xpra client. On the Mac, the `xpra` role sets up the same for `ssh <alias>`.
   Windows' own `ssh`, every connection to that server does.
 - **Other display than `:100`**: add its number at the end of the `LocalCommand` line.
 - **Nothing opens?** See `%LOCALAPPDATA%\Xpra\Xpra.log` and `%LOCALAPPDATA%\xpra-attach`.
+
+## GUI apps in containers
+
+A container needs `DISPLAY` and the folder with the sockets of the displays.
+`quartus-gui` does it like this:
+
+```bash
+docker run --rm -it --user "$(id -u):$(id -g)" \
+  -e DISPLAY="$DISPLAY" -v /tmp/.X11-unix:/tmp/.X11-unix <image> <program>
+```
+
+Start it in an SSH shell, and the window opens in Xpra. Started on the desktop of the
+machine, it opens there.
+
+- **Access**: the session lets in containers that run as you or as root. Others need
+  `xhost +local:` first.
+- **WSL** mounts `/tmp/.X11-unix` read-only, so the session can't create its socket there.
+  `xpra-x11-unix.service` makes the folder writable at each start of WSL. Restart the
+  session after the first installation: `systemctl --user restart xpra-100`.
 
 ## Display in tmux and over remote desktop
 
