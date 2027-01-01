@@ -79,6 +79,17 @@ install Xpra.app by hand first, then set `features.xpra: true`.
   double-compress frames that Xpra already compresses.
 - **`min-speed=80`, `min-quality=50`, `auto-refresh-delay=0.25`** favour
   latency over pixel-perfect frames on a LAN.
+- **`XPRA_BATCH_MAX_DELAY=20`** on the server (`xpra_server_batch_max_delay`)
+  collects screen changes for 20 ms at most before sending them. Xpra's default
+  is 500 ms, which makes scrolling jerky.
+- **`XPRA_DEFAULT_CONTENT_TYPE=text`** on the server
+  (`xpra_server_default_content_type`) sends lossless images instead of starting
+  a video encoder, for every program that Xpra has no rule for (Quartus, Vivado,
+  ...). That suits text and line drawings. On a host where such programs show
+  video, set it to `''`.
+  Measured with both settings from WSL2 to an Ubuntu VM on the same LAN (Xpra
+  7.0, client settings as above): scrolling in Quartus' editor shows 25 instead
+  of 5 updates per second, and a Vivado menu opens in about 85 instead of 170 ms.
 - **`--audio=no --printing=no --webcam=no --mdns=no --notifications=no`** on both
   ends. These subsystems slow attach (CUPS polling timers) or hang shutdown
   (GStreamer `_audio_play`). `--speaker=off` alone still initialises audio capture.

@@ -5,6 +5,8 @@ After=default.target
 
 [Service]
 Type=simple
+Environment=XPRA_BATCH_MAX_DELAY={{ xpra_server_batch_max_delay }}
+Environment=XPRA_DEFAULT_CONTENT_TYPE={{ xpra_server_default_content_type }}
 ExecStart={{ (dev_user_home + '/.local/bin/xpra-wm-server') if xpra_wm_unmap_patch | bool else '/usr/bin/xpra' }} start :{{ xpra_display }} {{ xpra_server_args | join(' ') }}
 ExecStop=/usr/bin/xpra stop :{{ xpra_display }}
 Restart=on-failure

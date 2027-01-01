@@ -26,6 +26,15 @@ xpra_server_args:
   - --mdns=no
   - --notifications=no
 
+# Longest time in ms that the server collects screen changes before it sends
+# them (xpra's default is 500). Lower means smoother scrolling.
+xpra_server_batch_max_delay: 20
+
+# Content type of programs that xpra has no rule for (Quartus, Vivado, ...).
+# `text` gets lossless images instead of a video encoder. Set it to '' on a host
+# where such programs show video.
+xpra_server_default_content_type: text
+
 # Install the `xpra-wm-server` wrapper, which makes xpra's window manager honour
 # ICCCM synthetic UnmapNotify (fixes Quartus' withdrawn "Node Finder" transient
 # staying as a black box). Set false to run plain /usr/bin/xpra.
