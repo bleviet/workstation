@@ -204,9 +204,11 @@ the Xpra client, on the Mac and on Windows.
 
 - **One client per server.** More logins, also from WSL and Windows at the same time,
   use the client that is already running.
-- **The client stays** when you close the terminal, so your GUI apps stay visible. To
-  end it, quit Xpra in the Dock, or use "Disconnect" in the menu of its tray icon on
-  Windows. The apps keep running on the server.
+- **The client stays** when you log out. To end it, quit Xpra in the Dock, or use
+  "Disconnect" in the menu of its tray icon on Windows. Your GUI apps keep running on
+  the server, and the next login shows them again.
+- **Start GUI apps in tmux** if they should survive a closed terminal window or a lost
+  SSH connection. Started from a plain shell, they end with it.
 - **After sleep or a change of network** on the Mac, Xpra connects again by itself within
   a minute. Is there still no network then? Log in again later (VS Code does that by
   itself), and the windows come back.
